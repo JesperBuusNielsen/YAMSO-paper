@@ -1,0 +1,49 @@
+\begin{figure}[htbp]
+\centering
+\fbox{\begin{minipage}{0.95\textwidth}
+\small
+\input{figures/crs-code}
+\end{minipage}}
+\caption{The CRS algorithm called at initialization of the simulated ledger.
+$\Sampling_0.\Setup$ returns $U$ and retains the sampler simulator's state.}
+\label{fig:simulated-crs}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\fbox{\begin{minipage}{0.95\textwidth}
+\small
+\textbf{Private sample source $\SimSample(d)$.}
+$T$ stores samples by exact description string;
+$\Sampling_0.\Reserve(s)$ records $R[\SampleCircuit_s]=s$.
+\begin{enumerate}
+  \item If $T[d]$ is defined, return it. Otherwise draw $\omega$ uniformly
+    from $\bits^m$ (Section~\ref{sec:universal-samplers}).
+  \item If $R[d]$ is undefined, set $T[d]\gets d(\omega)$ and return it.
+    An invalid description evaluates to $0^k$.
+  \item Set $s=R[d]$. Use the public parameters encoded in
+    $d=\SampleCircuit_s$ (Figure~\ref{fig:distribution-circuit}).
+    Each hook uses independent private coins for its fresh draws.
+    \begin{enumerate}
+      \item \RoundStateKeyDraw{} Use the state-key portion of $\omega$.
+        For each input provider $a$, set
+        $\inputpk_{s,a}\gets\LedgerHook{input-encryption}{\InputEncryption_0.\Prepare}(s,a)$.
+      \item Call $\LedgerHook{state-ciphertext}{\StateCiphertext_0.\Prepare}(s)$.
+        Set $(\OutputPackets_{s,j})_j\gets
+             \LedgerHook{output-pads}{\OutputPads_0.\Prepare}(s)$ and then
+        $\GC_s\gets\LedgerHook{garbling}{\Garbling_0.\Prepare}(s)$.
+      \item Set $\LabelPackets_s\gets\LedgerHook{sharing}{\Sharing_0.\Prepare}(s)$.
+    \end{enumerate}
+    Set $T[d]$ to the encoding of
+    \[
+       \RoundSampleTuple
+    \]
+    and return it.
+\end{enumerate}
+\end{minipage}}
+\caption{The source used by $\SimSetup$ and $\SimRO$.
+A reservation changes how the source produces the value for the exact
+public description $d$. Parties run $\Sample^{\QueryRO}(U,d)$ using
+the oracle interface of Figure~\ref{fig:simulator-patches}.}
+\label{fig:simulated-source}
+\end{figure}

@@ -1,169 +1,92 @@
 \section{Simulator}
 \label{sec:simulator-details}
 
-The simulator for Theorem~\ref{thm:yaso-mpc} runs the ledger and protocol of Sections~\ref{sec:ledger}
-and~\ref{sec:construction}, except for the seven replacement hooks defined
-in Section~\ref{sec:simulator-hooks}.  Figure~\ref{fig:simulator-patches}
-shows where these hooks are used.  We first specify the logistics of
-connecting this execution to $\FMPC$: registration, timing, input
-commitment, and corruption disclosure.  These rules call the hooks;
-all cryptographic replacements are defined in the hooks themselves.
-The variants used in the proof replace those same named hooks.
+The simulator for Theorem~\ref{thm:yaso-mpc} runs $\FLedger[\Pi]$,
+connects its application pids to $\FMPC$, and uses seven replacement
+hooks for the cryptographic operations. Figure~\ref{fig:simulator-patches}
+shows its two interfaces and gives the key to the marked instructions
+in the simulator figures.
+
+\subsection{Bad events}
+\label{sec:simulator-bad-events}
+
+The simulator halts on the first of the following events. Each definition
+specifies the instruction at which the simulator tests for it.
+\begin{description}
+  \item[$\BadCommittee$.] At allocation
+    (Figure~\ref{fig:simulated-schedule-events}, first row),
+    $\Sampling_0.\Reserve(s)$ finds more than $t$ initially corrupted
+    members in the nonce committee or in any label committee for round $s$.
+
+  \item[$\BadEarlyQuery$.] In the same call, after recovering $Q_s$,
+    the simulator forms the exact description $d=\SampleCircuit_s$.
+    The event occurs if the private sample source has already stored
+    $T[d]$ before this reservation (Figure~\ref{fig:simulated-source}).
+    The table includes calls by $\SimSetup$, $\SimRO$, and the
+    $\BadSample$ test below.
+
+  \item[$\BadForgery$.] $\Inputs.\Select$ accepts $(q,\sig)$ for provider $(s,a)$
+    while that provider is honest and has not signed $q$. Test on selection in
+    Figure~\ref{fig:simulated-ledger}, $\Post$, and
+    Figure~\ref{fig:protocol-schedule}, $\PublicData$, item~1, $\InputPhase(s)$.
+    Compare $q$ with the provider's signing record
+    (Figure~\ref{fig:signed-encrypted-inputs}).
+
+  \item[$\BadSample$.] On each public sampling call made by the simulated
+    ledger or an honest step, let $p$ be the returned value for description
+    $d$. Call the private source $\SimSample(d)$ and halt if its answer
+    differs from $p$. This applies to $\Coin.\Prepare$
+    (Figure~\ref{fig:shared-coins}), including its call in $\Reserve(s)$,
+    and to the round sample in Figure~\ref{fig:protocol-schedule},
+    $\PublicData$, item~1, $\CoinPhase(s)$.
+
+  \item[$\BadRelease$.] In $\Reserve(s)$, the private nonce recovery
+    must yield a $\lambda$-bit $Q_s$. At sample preparation
+    (Figure~\ref{fig:simulated-source}, item~3), the designated tuple must
+    admit the encoding of Figure~\ref{fig:distribution-circuit}. Halt on either failure.
+    In each execution of
+    $\PublicData$, item~1 of Figure~\ref{fig:protocol-schedule}, compare
+    each public nonce recovery in $\CoinPhase(s)$ with the reserved $Q_s$.
+    In $\LabelPhase(s)$ compare the recovered encoding and its evaluated
+    output with $X_s$ and $(c_s,z_s,\ypub_s)$ fixed at input closure
+    (Figure~\ref{fig:simulated-schedule-events}). A missing or unequal
+    result in any such comparison is $\BadRelease$, as is a failure to parse
+    $X_s$ when $\Sharing_0.\Open$ prepares its shares at input closure.
+\end{description}
+
+We compare executions up to the first bad event and bound its probability
+in the hybrids. Table~\ref{tab:bad-events} gives the experiment in which
+each bound is proved. To carry a bound across a switch, the reduction
+can return the bit indicating that this event occurred first. This uses
+only observations available in its two challenge games;
+Section~\ref{sec:hybrid-experiments} identifies them.
 
 \input{figures/simulator-patches}
 
 \subsection{Execution logistics}
 \label{sec:simulator-logistics}
 
-Use the ledger's state and handlers from Figure~\ref{fig:yaso-ledger}.
-All ideal-task commands below are sent to $\FMPC$, with session tag
-$\sid$, through the interface of Figures~\ref{fig:mpc-registration}
-and~\ref{fig:mpc-execution}.  Ledger commands and replies use the
-adversarial interface in Figure~\ref{fig:model-simulation}.
-In Figure~\ref{fig:construction-crs}, $\CRS$, replace $\Setup^H$
-by $\Sampling_0.\Setup()$; use the resulting $\crs=(U)$ in
-Figure~\ref{fig:yaso-ledger}, \emph{Initialization}.  Answer oracle queries through
-$\Sampling_0.\QueryRO(q)$.  Retain input notices indexed by $(\pid,j)$,
-selected input indexes, and the ideal results of completed rounds.
-For each input role retain flags recording whether it posted honestly
-and whether its input has committed, initially false.  Unknown input
-contents and private outputs are retained symbolically until corruption
-reveals them.
+The simulator runs the ledger in Figures~\ref{fig:simulated-ledger}
+and~\ref{fig:simulated-ledger-execution}, with the party steps of
+Figure~\ref{fig:simulated-parties} and the schedule of
+Figure~\ref{fig:protocol-schedule}. Figure~\ref{fig:simulated-schedule-events}
+gives its responses to schedule events and notices from $\FMPC$.
+Initialization calls the CRS algorithm in Figure~\ref{fig:simulated-crs}.
+Figure~\ref{fig:simulated-source} gives the private source used for sampling.
 
-\begin{description}
-\item[Registration.]
- Modify Figure~\ref{fig:yaso-ledger}, $\Register$, by replacing
- $\Gen$ with the delivery hook.  For a computation registration, sample
- its corruption flag $\beta$ with probability $p$ and call
- $\Deliveries_0.\Register(\Computation,\beta,\bot)$.
- For an application registration, set $\beta=0$, send $\Register()$ to $\FMPC$
- (Figure~\ref{fig:mpc-registration}, $\Register$) and pass its returned
- helper $h$ to $\Deliveries_0.\Register(\Application,0,h)$.
- Return a rejected ideal registration without inserting a ledger entry.
- Use the returned pid in the ledger's registration bookkeeping, retaining
- $\beta$ and setting $\HasSpoken=\bot$.  Return the pid to $\mathcal Z$;
- the application-pid output is supplied by $\FMPC$'s $\Register$ handler.
- For an initially corrupted computation pid, disclose the state specified
- by the ledger's $\Register$ handler.
+Use $\bot$ for a missing ideal notice. A call requiring fields from
+that notice runs only once they are present and have the expected types.
 
-\item[Input arrivals and selection.]
- Process the notices from Figure~\ref{fig:mpc-execution}, the two
- $\Input$ handlers, as follows.  On $(\Input,\pid,j,s,a,\xpub)$, store
- $(|L|,s,a,\xpub)$ at index $(\pid,j)$; on $(\Input,\pid,j,\bot)$ store
- $(|L|,\bot)$.  The ledger position is the arrival tag used in
- Figure~\ref{fig:yaso-ledger}, $\Input$.
- Store each selected index from $(\SelectedInput,s,a,j)$, sent by
- Figure~\ref{fig:mpc-execution}, \emph{Clock tick}, item~4.
- Forward to $\mathcal Z$ the inputs that those $\Input$ handlers route
- from already corrupted pids.  Honest input notices remain internal.
+An input role $(s,a)$ is locally uncommitted until its provider posts an honest
+input record (including during $\EndRound$) or $\mathcal S$ sends
+$\CorruptInput(s,a,x)$ to $\FMPC$.
 
-\item[Clock, allocation, and announcements.]
- Follow Figure~\ref{fig:yaso-ledger}, \emph{Clock tick} and $\EndRound$.
- When $\PublicData$ makes a new allocation of round $s$
- (Figure~\ref{fig:protocol-schedule}, item~2, calling
- Figure~\ref{fig:role-allocation}, $\Allocate$), send $\Announce(s)$
- and call $\Sampling_0.\Reserve(s)$.
- When $\CoinPhase(s+1)$ starts under $\PublicData$, item~3, send
- $\Proceed(s)$ once.  These ideal commands are defined in
- Figure~\ref{fig:mpc-registration}; they set
- $\ReadyTick_s=\AllocRound_s+1$ and
- $\InputStart_s=r^{\mathsf{coin}}_{s+1}+1$.
- Both functionalities follow the same clock.
-
-\item[Honest activations.]
- Apply the eligibility guards of Figure~\ref{fig:yaso-ledger},
- $\Activate$, using the snapshots frozen by its \emph{Clock tick} handler.
- Computation parties run the release tests of
- Figure~\ref{fig:protocol-steps}, $\ComputationStep$, and return their
- cached delivery key when the test holds.  The sampling and sharing
- hooks fix that key before this release.
- In the input branch of $\ApplicationStep$ in the same figure, use
- the selected index received from $\FMPC$; remain silent if it is $\bot$.
- Otherwise replace $\Inputs.\SubmitInput$'s \emph{\WhatField} in
- Figure~\ref{fig:signed-encrypted-inputs} by
- $\InputEncryption_0.\Post(s,a,\xpub_{s,a})$ and post its signed record.
- Mark the input committed.  Send $\CommitInput(s,a)$ as defined in
- Figure~\ref{fig:mpc-execution} unless this activation is in the closing
- sweep; that sweep uses the automatic commitment in the same figure's
- \emph{Clock tick}, item~1.
- In the announcement branch of $\ApplicationStep$
- (Figure~\ref{fig:protocol-steps}), queue its circuit notification.
- For an assigned output recipient in $\OutputPhase(s)$ with the required
- public data available, replace private decryption in that figure's
- output branch by queuing the ideal output symbolically by role.  Apply the flags, postings, history updates, and output queue
- of Figure~\ref{fig:yaso-ledger}, $\Activate$; delivery is deferred to
- its $\EndRound$.  Other cases of $\ApplicationStep$ are unchanged.
-
-\item[Adversarial postings.]
- Apply Figure~\ref{fig:yaso-ledger}, $\Post$.
- After an accepted post in $\InputPhase(s)$, select records as in
- Figure~\ref{fig:protocol-schedule}, $\PublicData$, item~1,
- $\InputPhase(s)$, but use $\PostedMessages(L,r)$ from the current
- ledger instead of the closed snapshot.  For each uncommitted provider
- $a$, use the context $\ctx_{s,a}$ and verification key $\sigvk_{s,a}$
- specified there in the call to $\Inputs.\Select$
- (Figure~\ref{fig:signed-encrypted-inputs}, \emph{Primitives}).
- Skip default results and apply the authentication check
- $\PO{3}$ in Section~\ref{sec:simulator-checks} to selected records.
- If the provider is corrupt, call
- $\InputEncryption_0.\Extract(s,a,c)$ and send
- $\CorruptInput(s,a,(\xsec,\xpub))$
- (Figure~\ref{fig:mpc-execution}) with the returned secret part and
- the selected public part.  Mark that provider committed.
-
-\item[Input closure.]
- Retain the result and corrupt-recipient output bits supplied by
- Figure~\ref{fig:mpc-execution}, \emph{Clock tick}, item~1.
- Once this result and the closed ledger input records are available,
- form $\InputBits_s$ as in Figure~\ref{fig:protocol-schedule},
- $\PublicData$, item~1, $\InputPhase(s)$, and perform once:
- \[
- \begin{aligned}
- z_s&\gets\OutputPads_0.\Close(s,\boldsymbol y_s^{\mathsf{cor}}),\\
- c_s&\gets\StateCiphertext_0(s),\\
- X_s&\gets\Garbling_0.\Encode(s,(c_s,z_s,\ypub_s)),\\
- &\Sharing_0.\Open(s,\InputBits_s,X_s).
- \end{aligned}
- \]
- Test readiness after either prerequisite arrives and complete these
- calls before handling an honest label disclosure.  Recovery and
- evaluation remain as in $\PublicData$, item~1, $\LabelPhase(s)$.
-
-\item[Corruption and private delivery.]
- Apply Figure~\ref{fig:yaso-ledger}, \emph{On corruption}, and mark
- the pid corrupted.  For an application pid, obtain its record through
- Figure~\ref{fig:mpc-execution}, \emph{On corruption}.  Merge its input
- contents with the stored arrival positions and store newly learned
- output bits in $\boldsymbol y_s^{\mathsf{cor}}$.
- For a prepared input provider call
- $\InputEncryption_0.\Corrupt(s,a,m)$, where $m$ is its committed secret
- input if it posted honestly, and $\bot$ otherwise.
- For an output recipient call $\OutputPads_0.\Corrupt(s,j,y)$, where
- $y$ is its determined ideal output, or $\bot$ if not determined.
- For an unassigned application pid or an input provider's unused
- delivery key, call $\Deliveries_0.\Bind(\pid,0^{\ell_{\mathsf{del}}})$.
- Reconstruct the state and history as in Section~\ref{sec:simulator-checks}
- and disclose them as specified by the ledger's corruption handler.
- Implement the delivery instruction of Figure~\ref{fig:yaso-ledger},
- $\EndRound$, using Figure~\ref{fig:mpc-execution}, \emph{Clock tick},
- items~2--3.  Keep the queue for slot $r-1$ through the deliveries at
- tick $r$.  $\FMPC$ delivers directly to honest pids.  On
- $(\Deliver,r,P,v)$ for a corrupt pid, check $\PendingOutputs_{r-1}$.
- If it contains an entry for $P$, consume it and immediately forward
- $(P,v)$ to $\mathcal Z$ as the ledger's output to $P$.
- Otherwise discard the notice.
-\end{description}
-
-Registration helpers, selected-input indexes, and early ideal results
-are internal simulator state.  The timing of outputs to $\mathcal Z$
-is that of the referenced ledger and ideal-task handlers.
+\input{figures/simulated-ledger}
 
 \subsection{Replacement hooks}
 \label{sec:simulator-hooks}
 
 The following seven entries define the cryptographic replacements.
-Their methods are local simulator procedures, called at the points in
-Figure~\ref{fig:simulator-patches}.
 A designated sample has exactly the five-component output tuple of
 Figure~\ref{fig:distribution-circuit}.  State-transfer key generation,
 signing-key generation, and the public algorithms not replaced below
@@ -182,27 +105,20 @@ once; repeated disclosures or sample requests reuse it.
  Replace public setup and oracle answers.  Maintain a sample table $T$
  indexed by exact descriptions, and a reservation table $R$.
  \begin{enumerate}
- \item Define $\SimSample(d)$: return $T[d]$ if defined.  Otherwise,
-   draw uniform $\omega$ of the prescribed length.  If $R[d]=s$, execute
-   $\SampleCircuit_s(\omega)$ with the replacements below; for any
-   other description execute $d(\omega)$ with the preliminaries'
-   invalid-description convention.
-   Store the result in $T[d]$ and return it.
+ \item For $\SimSample(d)$, execute Figure~\ref{fig:simulated-source}.
  \item $\Setup()$ runs
    $(U,\SimState_U)\sample\SimSetup^{\SimSample}(1^\lambda)$
-   and returns $U$ for the ledger setup.  $\QueryRO(q)$ updates
-   $\SimState_U$ and returns the answer from
-   $\SimRO^{\SimSample}(\SimState_U,q)$.
- \item $\Reserve(s)$ takes the newly fixed allocation.  Check the
-   nonce and label committees' thresholds.  For each initially honest
+   and returns $U$ to $\CRS$. On $\QueryRO(q)$, run
+   $(a,\SimState_U)\sample\SimRO^{\SimSample}(\SimState_U,q)$ and return $a$.
+ \item $\Reserve(s)$ takes the newly fixed allocation. Halt on $\BadCommittee$.  For each initially honest
    nonce member $P$, call
    $\Deliveries_0.\Bind(P,0^{\ell_{\mathsf{del}}})$.
    Compute $\boldsymbol c\gets
    \Coin.\Prepare(U,\boldsymbol{\pk}^{\mathsf{coin}}_s)$ and
    $Q_s\gets\Coin.\Recover(\boldsymbol c,\boldsymbol{\sk}^{\mathsf{coin}}_s)$,
-   using all retained nonce-member keys.  Form $d=\SampleCircuit_s$ from
-   this nonce and the allocation.  Abort if $T[d]$ exists; otherwise
-   set $R[d]=s$.  Finish before any honest nonce member speaks.
+   using all retained nonce-member keys. Halt on $\BadRelease$.
+   Form $d=\SampleCircuit_s$ from this nonce and the allocation.
+   Halt on $\BadEarlyQuery$. Set $R[d]=s$.  Finish before any honest nonce member speaks.
  \end{enumerate}
 
 \item[$\InputEncryption_0$.]\phantomsection\label{hook:input-encryption}
@@ -240,8 +156,8 @@ once; repeated disclosures or sample requests reuse it.
  \end{enumerate}
 
 \item[$\StateCiphertext_0$.]\phantomsection\label{hook:state-ciphertext}
- Defer outgoing state-encryption coins until input closure.
- The call $\StateCiphertext_0(s)$ returns
+ $\Prepare(s)$ returns immediately. At input closure $\StateCiphertext_0(s)$
+ samples the outgoing state-encryption coins and returns
  \[
    c_s\sample\PKE.\Enc(\statepk_{s+1},0^{\nu_s}).
  \]
@@ -316,17 +232,16 @@ once; repeated disclosures or sample requests reuse it.
  For every pid $P$, retain a receiver key and tape, initially unset for
  simulated keys, and an initially unset designated ciphertext $D_P$.
  \begin{enumerate}
- \item $\Register(\Class,\beta,h)$ returns the registered pid.
-   Here $\beta\in\bits$ is the computation-corruption flag and $h=\bot$
-   for computation registrations; for application registrations,
-   $\beta=0$ and
-   $h=(P,\widetilde c_P,\tau_P,\sigsk_P,\rho^{\mathsf{sig}}_P)$ is the
-   helper returned by $\FMPC$.  For a computation pid with $\beta=1$ use
-   genuine $\RNCE.\KeyGen$ and retain its key and complete tape.
-   For a computation pid with $\beta=0$ use
-   $(\ncek_P,\widetilde c_P,\tau_P)\sample\RNCE.\SimNCE(1^\lambda)$.
-   For an application pid use exactly the pid and helper supplied by
-   ideal registration.  Retain its genuine signing material separately.
+ \item $\Register(\Class,\beta)$ generates the registered pid as follows.
+   For $\Application$, send $\Register()$ to $\FMPC$. On rejection,
+   return the rejection to the adversary and end this registration.
+   On success, retain the reply
+   $(P,\widetilde c_P,\tau_P,\sigsk_P,\rho^{\mathsf{sig}}_P)$ and return $P$.
+   For $\Computation$, if $\beta=1$, run $\RNCE.\KeyGen$ and retain
+   the receiver key and its complete generation tape. If $\beta=0$, draw
+   $(\ncek_P,\widetilde c_P,\tau_P)\sample\RNCE.\SimNCE(1^\lambda)$
+   and retain the reserved ciphertext and explanation information.
+   Return the resulting RNCE public key as the computation pid.
  \item $\Packet(P,m)$, with $m\in\bits^{\ell_{\mathsf{del}}}\cup\{\bot\}$:
    if $D_P$ exists, return it.  If the receiver key is unset, set
    $D_P=\widetilde c_P$.  Otherwise require a known $m$ and set
@@ -343,72 +258,12 @@ once; repeated disclosures or sample requests reuse it.
  \end{enumerate}
 \end{description}
 
-\subsection{Checks and retained histories}
-\label{sec:simulator-checks}
+\subsection{Histories on corruption}
+\label{sec:retained-histories}
 
-The following checks define proof obligations $\PO{1}$--$\PO{9}$.
-The simulator halts at their first failure; the guarded hybrid experiments
-return bit $0$.  Section~\ref{sec:hybrids-details} bounds their probabilities in the
-corresponding complete experiments.
-\begin{description}
- \item[$\PO{1}$: committee thresholds.]\phantomsection\label{po:threshold}
- At reservation, check that each nonce and label committee has at most
- $t$ initially corrupted members.  These are the blocks assigned by
- Figure~\ref{fig:role-allocation}, $\Allocate$, item~3.
- \item[$\PO{2}$: freshness.]\phantomsection\label{po:freshness}
- In $\Sampling_0.\Reserve(s)$, check that $T[\SampleCircuit_s]$ is unset.
- The table includes source calls made by $\SimSetup$ and $\SimRO$.
- \item[$\PO{3}$: authentication.]\phantomsection\label{po:authentication}
- When $\Inputs.\Select$ accepts a record under an unexposed signing
- key, check that its message was signed by the simulated honest posting
- step.  The selection rule is in Figure~\ref{fig:signed-encrypted-inputs},
- \emph{Primitives}, $\Inputs.\Select$.  A different signature on the
- same signed message does not fail this check.
- \item[$\PO{4}$: public samples.]\phantomsection\label{po:samples}
- At every sampling call made by the simulated ledger or an honest step,
- compare its public result with $\SimSample(d)$.  Include the private
- $\Coin.\Prepare$ evaluation in $\Sampling_0.\Reserve$.  The public
- algorithms are Figure~\ref{fig:shared-coins}, $\Coin.\Prepare$, and
- Figure~\ref{fig:protocol-schedule}, $\PublicData$, item~1,
- $\CoinPhase(s)$.
- \item[$\PO{5}$: nonce recovery.]\phantomsection\label{po:nonce}
- At completion of $\CoinPhase(s)$ in $\PublicData$, item~1, check
- its recovered nonce against the reserved $Q_s$.
- \item[$\PO{6}$: input selection.]\phantomsection\label{po:inputs}
- At input closure, check that every honest posting is the selected
- record for its provider, and that every still-honest provider with a
- selected input posted.  Compare the public-input vector from
- Figure~\ref{fig:protocol-schedule}, $\PublicData$, item~1,
- $\InputPhase(s)$, with that supplied by Figure~\ref{fig:mpc-execution},
- \emph{Clock tick}, item~1.
- \item[$\PO{7}$: label recovery and evaluation.]\phantomsection\label{po:evaluation}
- At completion of $\LabelPhase(s)$ in Figure~\ref{fig:protocol-schedule},
- $\PublicData$, item~1, compare the reconstructed encoding with the
- retained $X_s$, and its evaluation with the garbling hook's retained
- result.
- \item[$\PO{8}$: announcements.]\phantomsection\label{po:announcements}
- Compare the circuit and pid vectors from
- Figure~\ref{fig:mpc-registration}, $\Announce$, with the simulated
- allocation, and check $\ReadyTick_s=\AllocRound_s+1$.
- This is the delivery tick for the notification branch of
- Figure~\ref{fig:protocol-steps}, $\ApplicationStep$, under
- Figure~\ref{fig:yaso-ledger}, $\EndRound$.
- \item[$\PO{9}$: disclosed histories.]\phantomsection\label{po:histories}
- Before corruption disclosure, check the reconstructed histories against
- their fixed public keys, postings, and queued outputs, as specified by
- Figure~\ref{fig:yaso-ledger}, $\Register$, $\Activate$, and
- \emph{On corruption}.
-\end{description}
-Ill-formed or unavailable required data fails its corresponding check.
-An expected ideal notification is awaited; readiness is tested after
-either its arrival or the corresponding ledger event.  No check requires
-an honest provider's unrevealed sample-owned input-decryption key.
-
-To reconstruct the histories required by Figure~\ref{fig:yaso-ledger},
-$\Register$ and $\Activate$, retain each activation's ledger snapshot,
-input indexes, used tape positions, and public-oracle query/answer
-transcript.
-On corruption, fill the missing input contents from the ideal record
+On corruption, complete the histories recorded at $\Register$ and $\Activate$
+in Figure~\ref{fig:simulated-ledger}.
+Fill the missing input contents from the ideal record
 (Figure~\ref{fig:mpc-execution}, \emph{On corruption}) and insert the
 hook's explained coins into the corresponding subtapes from
 Figure~\ref{fig:protocol-steps}.  Preserve all fixed positions and sample

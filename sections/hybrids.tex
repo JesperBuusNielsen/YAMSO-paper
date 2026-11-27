@@ -11,7 +11,7 @@ internally and hence knows the secret inputs, private outputs, and
 states needed for its challenges.
 
 \paragraph{Restore the plaintexts before the garblings ($H_0$--$H_3$).}
-Start with the guarded simulator.  Full NCE restores genuine input
+Start with the simulated execution stopped at the five bad events of Section~\ref{sec:simulator-bad-events}.  Full NCE restores genuine input
 keys and encryptions one provider at a time, including the sender tape
 or receiver key required by the order of corruption and posting.
 Next embed an IND-CPA challenge key as $\statepk_{s+1}$ and obtain an
@@ -32,10 +32,12 @@ the adaptive garbling game.  At closure it has the public input string
 \[
   \InputBits_s=(c_{s-1},\InputRecords_s,\statepk_{s+1}).
 \]
-Honest records decrypt to the committed inputs except on a correctness
-failure.  For a corrupt record, the simulator used the same decryption
-key, tape, and default rule as $C_s$.  The incoming ciphertext now
-decrypts to the preceding ideal state, with empty state in round~1.
+On a prefix reaching this call, the public and ideal histories give the
+same circuit and the first valid signed records identify the committed
+inputs, except with negligible signature correctness error. At $H_3$,
+$\BadDecryption$ checks the plaintext of each honest posting and the
+state encrypted for the successor. For a corrupt record, $\Extract$ used the same
+key, tape and default rule as $C_s$. In round~1 the state is empty.
 Consequently
 \[
  C_s(\InputBits_s)=
@@ -58,14 +60,15 @@ of members corrupted immediately after speaking.
 
 At $H_6$ the source generates honest samples.  Robust reconstruction gives the selected encoding.  Correct evaluation
 and pad decryption then give the ideal task's public and private outputs.
-Here the proof bounds the probability of reaching a failed check.  For example, at reservation an
+Here the proof bounds the probability of each first bad event. At reservation an
 early query for $\SampleCircuit_s$ must have guessed its nonce.
 In the experiment stopped at allocation, encryption hides the honest
 nonce shares, and up to $t$ corrupt shares are independent of the nonce.
 This argument counts even source queries made before the committee was
-assigned.  The aggregate failure bound carries back through the same
-hybrids by running an environment that returns $1$ on normal
-termination while each guard returns $0$ (Section~\ref{sec:guard-hybrid-proof}).
+assigned. The reductions can return $1$ exactly when a specified event
+occurs first. This carries each of the five bounds back to $H_0$ and
+the decryption bound forward from $H_3$ to $H_6$
+(Section~\ref{sec:guard-hybrid-proof}).
 
 In $H_7$ the protocol uses simulated sampler parameters and oracle
 answers, and in $H_8$ it uses genuine setup and the random oracle.

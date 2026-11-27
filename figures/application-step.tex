@@ -1,0 +1,43 @@
+\newcommand{\ApplicationStepCode}{%
+\item[$\ApplicationStep(\pk,\sk,L_r,x)$.]
+    Run $\PublicData^H(L_r)$ to obtain the assignments, current phase,
+    and public values.
+    Write $\sk=(\sk^{\mathsf{del}},\sigsk)$.
+    If $\pk=\pid^{\mathsf{in}}_{s,a}$ and $r=\AllocRound_s$, return
+    \[
+      \bigl((s,F_s,\boldsymbol{\pid}_s),\bot\bigr).
+    \]
+    If $\pk=\pid^{\mathsf{in}}_{s,a}$ in $\InputPhase(s)$, use the
+    $\Inputs.\SubmitInput$ rule of Figure~\ref{fig:signed-encrypted-inputs}
+    with $\inputpk_{s,a}$ from $\GarbledRound_s$ and
+    $\ctx_{s,a}=(\sid,s,a,\SampleCircuit_s)$.
+    \ProtocolOrSimulator{%
+      Take $j$ to be the index of the first entry $(h,(s,a,u))$ in $x$
+      with $u\in\mathcal X_{\ell_{s,a}}$, or $\bot$ if none exists.
+    }{%
+      \SimShort{Take $j$ from $\FMPC$'s notice $(\SelectedInput,s,a,j)$, or $\bot$ if none has arrived.}%
+    }%
+    \space Return $(\bot,\bot)$ if $j=\bot$, $r\ne r_s^{\mathsf{in}}$, or
+    $\pk\notin\MaySpeak_r$.
+    \ProtocolOrSimulator{Take $u$ from entry $j$ of $x$.}{%
+      \SimShort{Take $\xpub_{s,a}$ from the $j$th input notice for $\pk$.}}%
+    \space Compute the signed record
+    \[
+      R\gets
+      \ProtocolOrSimulator{\Inputs.\Prepare(\inputpk_{s,a},\sigsk,\ctx_{s,a},u)}{%
+        \LedgerHook{input-encryption}{\InputEncryption_0.\Post}(s,a,\xpub_{s,a})}.
+    \]
+    Return $(\bot,R)$.
+
+    If $\pk=\pid^{\mathsf{out}}_{s,j}$ in $\OutputPhase(s)$ and both
+    $\OutputPackets_{s,j}$ and $(\MaskedOutputs_s)_j$ are available, do the following.
+    \ProtocolOrSimulator{%
+      Decrypt $v\gets\RNCE.\Dec(\sk^{\mathsf{del}},\OutputPackets_{s,j})$.
+      If $v=b\mathbin\|0^{\ell_{\mathsf{del}}-1}$ for $b\in\bits$,
+      return $((\MaskedOutputs_s)_j\oplus b,\bot)$.%
+    }{%
+      \SimShort{Return $(\_,\bot)$.}%
+    }
+
+    Return $(\bot,\bot)$ in all other cases.%
+}

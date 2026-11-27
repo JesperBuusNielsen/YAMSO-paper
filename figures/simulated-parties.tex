@@ -1,0 +1,31 @@
+\begin{figure}[!tb]
+\centering
+\fbox{%
+\begin{minipage}{0.95\textwidth}
+\small
+\begin{center}
+\textbf{The party algorithms run by $\mathcal S$}
+\end{center}
+Use the start ticks and public data of Figure~\ref{fig:protocol-schedule}.
+Use the step tapes of Figure~\ref{fig:protocol-steps}.
+If a required public table entry is $\bot$,
+return $\bot$ for a computation step or $(\bot,\bot)$ for an application
+step before using it.
+
+\begin{description}
+  \item[$\Gen(1^\lambda,\crs,\Class)$.]
+    For history replay (Section~\ref{sec:retained-histories}), run
+    $\Gen$ from Figure~\ref{fig:protocol-steps} on the reconstructed generation tape.
+
+  \item[$\ComputationStep(\pk,\sk,L_r)$.]
+    As in Figure~\ref{fig:protocol-steps}.
+
+\ApplicationStepCode
+\end{description}
+\end{minipage}}
+\caption{Figure~\ref{fig:protocol-steps} as executed by the simulator.
+The ledger's $\Activate$ handler posts returned messages and queues returned
+outputs (Figure~\ref{fig:simulated-ledger}). A return of $(\_,\bot)$ queues
+$(\pk,\_)$ for the pending private bit.}
+\label{fig:simulated-parties}
+\end{figure}

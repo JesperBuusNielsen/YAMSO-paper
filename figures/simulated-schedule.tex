@@ -1,0 +1,40 @@
+\begin{figure}[htbp]
+\centering
+\fbox{\begin{minipage}{0.95\textwidth}
+\small
+\textbf{Simulator actions at tick $r$.}
+In the slot following tick $r$, use the table just computed by
+$\Schedule(L_r)$ to process the applicable rows once, in the order
+shown, for $s\geq 1$.
+\par\smallskip\noindent
+\begin{tabular}{@{}l@{\quad}l@{}}
+  \emph{Event at the new tick} & \emph{Action}\\[2pt]
+  Round $s$ allocated ($\AllocRound_s=r$)
+    & \SimShort{Send $\Announce(s)$ to $\FMPC$.\enspace
+      Call $\LedgerHook{sampling}{\Sampling_0.\Reserve}(s)$.}\\[3pt]
+  $\CoinPhase(s+1)$ starts ($r^{\mathsf{coin}}_{s+1}=r$)
+    & \SimShort{Send $\Proceed(s)$ to $\FMPC$.}
+\end{tabular}
+
+\smallskip\noindent\textbf{On receipt from $\FMPC$.}
+\SimShort{On $(\SelectedInput,s,a,j)$ at $\InputStart_s$, store $j$ for $(s,a)$.}
+\par\noindent
+\SimShort{At $\InputClose_s$, retain $(s,\xpub_s,\ypub_s)$ and the corrupt recipients' bits $\boldsymbol y_s^{\mathsf{cor}}$.}
+
+\smallskip\noindent\textbf{Input closure for round $s$.}
+\SimAddition{Use $\InputBits_s$ from the public table that
+  Figure~\ref{fig:protocol-schedule} computes at the tick closing $\InputPhase(s)$.
+  As soon as both $\InputBits_s$ and the result from $\FMPC$ for $s$ are available,
+  run the following once for $s$, before any honest label disclosure.
+  \[
+  \begin{aligned}
+    z_s&\gets\LedgerHook{output-pads}{\OutputPads_0.\Close}(s,\boldsymbol y_s^{\mathsf{cor}}),&
+    c_s&\gets\LedgerHook{state-ciphertext}{\StateCiphertext_0}(s),\\
+    X_s&\gets\LedgerHook{garbling}{\Garbling_0.\Encode}(s,(c_s,z_s,\ypub_s)),&
+    &\LedgerHook{sharing}{\Sharing_0.\Open}(s,\InputBits_s,X_s).
+  \end{aligned}
+  \]}
+\end{minipage}}
+\caption{Simulator responses to schedule events and ideal-task notices, including preparation of the label release at input closure.}
+\label{fig:simulated-schedule-events}
+\end{figure}

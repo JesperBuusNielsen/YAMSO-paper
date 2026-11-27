@@ -1,0 +1,89 @@
+\begin{center}
+\textbf{Public computation and scheduling}
+\end{center}
+Use $G$, $\Allocate$ from Figure~\ref{fig:role-allocation}, and the
+$\Coin$, $\Inputs$, $\Labels$, and $\SampleCircuit$ algorithms.
+Let $\PostedKeys(L,u,\boldsymbol{\pk})$ collect the payloads of
+$(\Message,u,\pk_i,M)$ in the vector's order, using $\bot$ for missing
+posts.  Let $\PostedMessages(L,u)$ list the round-$u$ message payloads
+in ledger order.  Write $\sigvk_{s,a}$ for the verification-key component
+of input pid $\pid^{\mathsf{in}}_{s,a}$.
+
+The phase sequence starts with $\CoinPhase(1)$ and then repeats
+\[
+  \CoinPhase(s+1),\quad\InputPhase(s),\quad
+  \LabelPhase(s),\quad\OutputPhase(s),\qquad s=1,2,\ldots.
+\]
+\begin{description}
+  \item[$\PublicData^H(L_r)$.]
+    Input: the ledger snapshot frozen at tick $r$.
+    Output: the table of allocations, phase start ticks, permitted
+    speakers, and public values specified below.
+    Cut $L_r$ after each $\Tick$ to obtain $L_1,\ldots,L_r$.
+    Read $(\sid,U)$ from $\Setup$; initialize $\Roles=()$, $c_0=\epsilon$,
+    all other table entries to $\bot$, and the next phase to
+    $\CoinPhase(1)$.  For $j=1,\ldots,r$:
+    \begin{enumerate}
+      \item If a phase occupied slot $j-1$, complete it using $L_j$:
+        \begin{description}
+          \item[$\CoinPhase(s)$.]
+            Compute $\CoinPackets_s\gets
+              \Coin.\Prepare(U,\boldsymbol{\pk}^{\mathsf{coin}}_s)$ and
+            \[
+              Q_s\gets\Coin.\Recover\bigl(\CoinPackets_s,
+                \PostedKeys(L_j,j-1,\boldsymbol{\pk}^{\mathsf{coin}}_s)\bigr).
+            \]
+            Form $\SampleCircuit_s$ from its allocated parameters and
+            $Q_s$, compute $\GarbledRound_s\gets\Sample^H(U,\SampleCircuit_s)$,
+            and decode its fields with the format and lengths of
+            Figure~\ref{fig:distribution-circuit}.
+          \item[$\InputPhase(s)$.]
+            For each $a$, set $\ctx_{s,a}=(\sid,s,a,\SampleCircuit_s)$ and
+            \[
+              (z_{s,a},\xpub_{s,a})\gets\Inputs.\Select\bigl(\sigvk_{s,a},\ctx_{s,a},
+                    \PostedMessages(L_j,j-1)\bigr).
+            \]
+            Set $\InputRecords_s=(z_{s,a})_a$ and
+            $\xpub_s=(\xpub_{s,a})_a$.  Concatenate
+            $(c_{s-1},\InputRecords_s,\statepk_{s+1})$ to obtain
+            $\InputBits_s$, in the wire order of
+            Figure~\ref{fig:round-circuit}.
+          \item[$\LabelPhase(s)$.]
+            For each $w$, set $\widehat{\boldsymbol{\sk}}_w=
+              \PostedKeys(L_j,j-1,
+                \boldsymbol{\pk}_{s,w,(\InputBits_s)_w})$.
+            Compute $X_s\gets\Labels.\Recover
+              (\InputBits_s,\LabelPackets_s,(\widehat{\boldsymbol{\sk}}_w)_w)$.
+            Evaluate $\Eval(\GC_s,X_s)$ and decode its output as
+            $(c_s,\MaskedOutputs_s,\ypub_s)$ with the lengths of
+            Figure~\ref{fig:round-circuit}.
+          \item[$\OutputPhase(s)$.] No public calculation.
+        \end{description}
+      \item Set $k=|\Roles|+1$.  If all required public inputs and outputs exist,
+        compute $F_k=G\bigl(k,(\xpub_t,\ypub_t)_{1\le t\le k-2}\bigr)$ and replace
+        $\Roles$ by $\Allocate(L_j,F_k,\Roles)$.
+        The required history is empty for $k=1,2$.
+      \item Start the next phase in slot $j$ and record its start tick,
+        unless it is $\CoinPhase(s)$ and round $s$ has not been allocated.
+        In that case slot $j$ is waiting.  Advance along the phase
+        sequence only when a phase starts.
+      \item Store $\Roles_j=\Roles$ and set
+        \[
+        \begin{array}{c|l}
+          \text{phase in slot }j&\MaySpeak_j\\\hline
+          \CoinPhase(s)&\boldsymbol{\pk}^{\mathsf{coin}}_s\\
+          \InputPhase(s)&\boldsymbol{\pid}^{\mathsf{in}}_s\\
+          \LabelPhase(s)&\boldsymbol{\pk}_{s,1,0},\boldsymbol{\pk}_{s,1,1},\ldots,
+                          \boldsymbol{\pk}_{s,m_s,1}\\
+          \OutputPhase(s)\text{ or waiting}&()
+        \end{array}
+        \]
+    \end{enumerate}
+    A failed recovery, decoding, or evaluation leaves its result and
+    dependent entries equal to $\bot$.  Skip any call with an unavailable
+    argument.  Return the table; denote the recorded start ticks by
+    $r_s^{\mathsf{coin}},r_s^{\mathsf{in}},r_s^{\mathsf{lab}},r_s^{\mathsf{out}}$.
+
+  \item[$\Schedule(L_r)$.]
+    Run $\PublicData^H(L_r)$ and return $(\Roles_r,\MaySpeak_r)$.
+\end{description}

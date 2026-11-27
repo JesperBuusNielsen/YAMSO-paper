@@ -36,24 +36,16 @@ We give each rule in three parts.
 
 The ledger runs the $\CRS$ algorithm of Figure~\ref{fig:construction-crs}
 at initialization and includes its output in the initial $\Setup$ record.
-The resulting parameters $U$ are used for public sampling throughout
-the protocol.
+The universal sampler's setup algorithm uses the public random oracle $H$
+(Section~\ref{sec:universal-samplers}). Its parameter string $U$ is used
+for public sampling throughout the protocol.
 
 \begin{figure}[tbp]
 \centering
 \fbox{%
 \begin{minipage}{0.95\textwidth}
 \small
-\SubprotocolHeading{\CRS}
-\GadgetHeading{Primitives}
-\begin{description}
-  \item[$\CRS(1^\lambda)$.]
-    $\lambda$: the security parameter.
-    $\Setup^H$: the universal sampler's setup algorithm, using the
-    public random oracle $H$ (Section~\ref{sec:universal-samplers}).
-    Sample $U\sample\Setup^H(1^\lambda)$.
-    Return $\crs=(U)$, where $U$ is the public sampler parameter string.
-\end{description}
+\input{figures/crs-code}
 \end{minipage}}
 \caption{Common reference string generation.}
 \label{fig:construction-crs}
@@ -570,9 +562,7 @@ Section~\ref{sec:universal-samplers}.
     consumed by called primitives.  Unused tape bits are ignored.
 
     \begin{enumerate}
-      \item Generate
-        $(\statepk_s,\statesk_s)\sample\PKE.\KeyGen(1^\lambda)$
-        with message length $\nu_{s-1}$.
+      \item \RoundStateKeyDraw
         For each $a$, generate
         $(\inputpk_{s,a},\inputsk_{s,a})\sample\SNCE.\KeyGen(1^\lambda)$
         with message length $\ell_{s,a}$.
@@ -601,8 +591,7 @@ Section~\ref{sec:universal-samplers}.
         length used for padded committee shares.
       \item Return
         \[
-          \bigl(\GC_s,\statepk_s,(\inputpk_{s,a})_a,
-                 \LabelPackets_s,(\OutputPackets_{s,j})_j\bigr).
+          \RoundSampleTuple.
         \]
     \end{enumerate}
 \end{description}
@@ -712,95 +701,7 @@ share.  All later committees therefore use previously unallocated pids.
 \fbox{%
 \begin{minipage}{0.95\textwidth}
 \small
-\begin{center}
-\textbf{Public computation and scheduling}
-\end{center}
-Use $G$, $\Allocate$ from Figure~\ref{fig:role-allocation}, and the
-$\Coin$, $\Inputs$, $\Labels$, and $\SampleCircuit$ algorithms.
-Let $\PostedKeys(L,u,\boldsymbol{\pk})$ collect the payloads of
-$(\Message,u,\pk_i,M)$ in the vector's order, using $\bot$ for missing
-posts.  Let $\PostedMessages(L,u)$ list the round-$u$ message payloads
-in ledger order.  Write $\sigvk_{s,a}$ for the verification-key component
-of input pid $\pid^{\mathsf{in}}_{s,a}$.
-
-The phase sequence starts with $\CoinPhase(1)$ and then repeats
-\[
-  \CoinPhase(s+1),\quad\InputPhase(s),\quad
-  \LabelPhase(s),\quad\OutputPhase(s),\qquad s=1,2,\ldots.
-\]
-\begin{description}
-  \item[$\PublicData^H(L_r)$.]
-    Input: the ledger snapshot frozen at tick $r$.
-    Output: the table of allocations, phase start ticks, permitted
-    speakers, and public values specified below.
-    Cut $L_r$ after each $\Tick$ to obtain $L_1,\ldots,L_r$.
-    Read $(\sid,U)$ from $\Setup$; initialize $\Roles=()$, $c_0=\epsilon$,
-    all other table entries to $\bot$, and the next phase to
-    $\CoinPhase(1)$.  For $j=1,\ldots,r$:
-    \begin{enumerate}
-      \item If a phase occupied slot $j-1$, complete it using $L_j$:
-        \begin{description}
-          \item[$\CoinPhase(s)$.]
-            Compute $\CoinPackets_s\gets
-              \Coin.\Prepare(U,\boldsymbol{\pk}^{\mathsf{coin}}_s)$ and
-            \[
-              Q_s\gets\Coin.\Recover\bigl(\CoinPackets_s,
-                \PostedKeys(L_j,j-1,\boldsymbol{\pk}^{\mathsf{coin}}_s)\bigr).
-            \]
-            Form $\SampleCircuit_s$ from its allocated parameters and
-            $Q_s$, compute $\GarbledRound_s\gets\Sample^H(U,\SampleCircuit_s)$,
-            and decode its fields with the format and lengths of
-            Figure~\ref{fig:distribution-circuit}.
-          \item[$\InputPhase(s)$.]
-            For each $a$, set $\ctx_{s,a}=(\sid,s,a,\SampleCircuit_s)$ and
-            \[
-              (z_{s,a},\xpub_{s,a})\gets\Inputs.\Select\bigl(\sigvk_{s,a},\ctx_{s,a},
-                    \PostedMessages(L_j,j-1)\bigr).
-            \]
-            Set $\InputRecords_s=(z_{s,a})_a$ and
-            $\xpub_s=(\xpub_{s,a})_a$.  Concatenate
-            $(c_{s-1},\InputRecords_s,\statepk_{s+1})$ to obtain
-            $\InputBits_s$, in the wire order of
-            Figure~\ref{fig:round-circuit}.
-          \item[$\LabelPhase(s)$.]
-            For each $w$, set $\widehat{\boldsymbol{\sk}}_w=
-              \PostedKeys(L_j,j-1,
-                \boldsymbol{\pk}_{s,w,(\InputBits_s)_w})$.
-            Compute $X_s\gets\Labels.\Recover
-              (\InputBits_s,\LabelPackets_s,(\widehat{\boldsymbol{\sk}}_w)_w)$.
-            Evaluate $\Eval(\GC_s,X_s)$ and decode its output as
-            $(c_s,\MaskedOutputs_s,\ypub_s)$ with the lengths of
-            Figure~\ref{fig:round-circuit}.
-          \item[$\OutputPhase(s)$.] No public calculation.
-        \end{description}
-      \item Set $k=|\Roles|+1$.  If all required public inputs and outputs exist,
-        compute $F_k=G\bigl(k,(\xpub_t,\ypub_t)_{1\le t\le k-2}\bigr)$ and replace
-        $\Roles$ by $\Allocate(L_j,F_k,\Roles)$.
-        The required history is empty for $k=1,2$.
-      \item Start the next phase in slot $j$ and record its start tick,
-        unless it is $\CoinPhase(s)$ and round $s$ has not been allocated.
-        In that case slot $j$ is waiting.  Advance along the phase
-        sequence only when a phase starts.
-      \item Store $\Roles_j=\Roles$ and set
-        \[
-        \begin{array}{c|l}
-          \text{phase in slot }j&\MaySpeak_j\\\hline
-          \CoinPhase(s)&\boldsymbol{\pk}^{\mathsf{coin}}_s\\
-          \InputPhase(s)&\boldsymbol{\pid}^{\mathsf{in}}_s\\
-          \LabelPhase(s)&\boldsymbol{\pk}_{s,1,0},\boldsymbol{\pk}_{s,1,1},\ldots,
-                          \boldsymbol{\pk}_{s,m_s,1}\\
-          \OutputPhase(s)\text{ or waiting}&()
-        \end{array}
-        \]
-    \end{enumerate}
-    A failed recovery, decoding, or evaluation leaves its result and
-    dependent entries equal to $\bot$.  Skip any call with an unavailable
-    argument.  Return the table; denote the recorded start ticks by
-    $r_s^{\mathsf{coin}},r_s^{\mathsf{in}},r_s^{\mathsf{lab}},r_s^{\mathsf{out}}$.
-
-  \item[$\Schedule(L_r)$.]
-    Run $\PublicData^H(L_r)$ and return $(\Roles_r,\MaySpeak_r)$.
-\end{description}
+\input{figures/schedule-code}
 \end{minipage}}
 \caption{Computing public data and the speaking schedule from ledger snapshots.}
 \label{fig:protocol-schedule}
@@ -812,12 +713,14 @@ snapshots.  At each snapshot it first completes the preceding phase's
 public computation and then attempts one allocation.  The accepted public
 inputs and computed public outputs determine the later circuits through $G$.
 $\Schedule$ returns the resulting assignments and
-permitted speakers.  Together with $\CRS$ and the party algorithms of
+permitted speakers. A computation pid (one delivery key) and an application
+pid (a pair of delivery and verification keys) use disjoint encodings. Together with $\CRS$ and the party algorithms of
 Figure~\ref{fig:protocol-steps}, these specify $\Pi$.
 The schemes, their public length bounds (including $b_{\mathsf{pub}}$),
 $n,t$, and $G$ are fixed
 parameters of $\Pi$.
 
+\input{figures/application-step}
 \begin{figure}[!t]
 \centering
 \fbox{%
@@ -866,34 +769,7 @@ step before using it.
     If an applicable interaction's \emph{\WhenField} holds, return its
     \emph{\WhatField} message $\sk$.  Otherwise return $\bot$.
 
-  \item[$\ApplicationStep(\pk,\sk,L_r,x)$.]
-    Run $\PublicData^H(L_r)$ to obtain the assignments, current phase,
-    and public values.
-    Write $\sk=(\sk^{\mathsf{del}},\sigsk)$.
-    If $\pk=\pid^{\mathsf{in}}_{s,a}$ and $r=\AllocRound_s$, return
-    \[
-      \bigl((s,F_s,\boldsymbol{\pid}_s),\bot\bigr).
-    \]
-    If $\pk=\pid^{\mathsf{in}}_{s,a}$ in $\InputPhase(s)$, use
-    $\GarbledRound_s$ from the table.
-    Let $u$ be the first pair in
-    $\bits^{\ell_{s,a}}\times\bits^{\le b_{\mathsf{pub}}(\lambda)}$
-    appearing in a matching entry $(j,(s,a,u))$ of the frozen input
-    list $x$, or $\bot$ if absent.  With $\ctx_{s,a}=(\sid,s,a,\SampleCircuit_s)$,
-    run the interaction
-    \[
-      \Inputs.\SubmitInput(\pk,\sk,L_r;
-            u,\inputpk_{s,a},\ctx_{s,a},r_s^{\mathsf{in}}).
-    \]
-    If its \emph{\WhenField} holds, return $(\bot,R)$ with the signed record
-    $R$ from \emph{\WhatField}.  Otherwise return $(\bot,\bot)$.
-
-    If $\pk=\pid^{\mathsf{out}}_{s,j}$ in $\OutputPhase(s)$, decrypt
-    $v\gets\RNCE.\Dec(\sk^{\mathsf{del}},\OutputPackets_{s,j})$.
-    If $v=b\mathbin\|0^{\ell_{\mathsf{del}}-1}$ for $b\in\bits$,
-    return $((\MaskedOutputs_s)_j\oplus b,\bot)$.
-    Return $(\bot,\bot)$ in all other cases, including unavailable
-    public data or failed private decryption or decoding.
+\ApplicationStepCode
 \end{description}
 \end{minipage}}
 \caption{Registered keys, computation-party messages, and application-party

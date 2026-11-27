@@ -181,10 +181,12 @@
 \newcommand{\Garbling}{\mathsf{Garbling}}
 \newcommand{\Sharing}{\mathsf{Sharing}}
 \newcommand{\Deliveries}{\mathsf{Deliveries}}
-\newcommand{\BadThreshold}{\mathsf{BadThreshold}}
+\newcommand{\BadCommittee}{\mathsf{BadCommittee}}
 \newcommand{\BadEarlyQuery}{\mathsf{BadEarlyQuery}}
-\newcommand{\BadAuth}{\mathsf{BadAuth}}
-\newcommand{\BadCorrectness}{\mathsf{BadCorrectness}}
+\newcommand{\BadForgery}{\mathsf{BadForgery}}
+\newcommand{\BadSample}{\mathsf{BadSample}}
+\newcommand{\BadRelease}{\mathsf{BadRelease}}
+\newcommand{\BadDecryption}{\mathsf{BadDecryption}}
 \newcommand{\SimExec}{\mathsf{SimExec}}
 \newcommand{\RealExec}{\mathsf{RealExec}}
 \newcommand{\Reserve}{\mathsf{Reserve}}
@@ -193,5 +195,33 @@
 \newcommand{\Close}{\mathsf{Close}}
 \newcommand{\Open}{\mathsf{Open}}
 \newcommand{\Extract}{\mathsf{Extract}}
-\newcommand{\BadPublicData}{\mathsf{BadPublicData}}
-\newcommand{\PO}[1]{\mathsf{PO}_{#1}}
+
+% The protocol and simulator figures typeset the same instruction bodies.
+% The simulator figures select the second branch locally.
+\newcommand{\ProtocolOrSimulator}[2]{#1}
+\newcommand{\SimulatorOnly}[1]{\ProtocolOrSimulator{}{#1}}
+
+% Markings shared by the simulator key and its pseudocode.
+\definecolor{LedgerHookBlue}{HTML}{245B82}
+\definecolor{LedgerSimPlum}{HTML}{70516F}
+\newcommand{\HookBox}[1]{\begingroup
+  \setlength{\fboxsep}{1pt}\setlength{\fboxrule}{.4pt}%
+  \fcolorbox{LedgerHookBlue}{LedgerHookBlue!6}{\textcolor{LedgerHookBlue}{$#1$}}\endgroup}
+\newcommand{\LedgerHook}[2]{\hyperref[hook:#1]{\HookBox{#2}}}
+\newcommand{\SimAddition}[1]{\par\smallskip\noindent
+  \begingroup\setlength{\fboxsep}{3.2pt}\setlength{\fboxrule}{.45pt}%
+  \fcolorbox{LedgerSimPlum!65}{LedgerSimPlum!5}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+    \setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}%
+    \setlength{\abovedisplayshortskip}{3pt}\setlength{\belowdisplayshortskip}{3pt}%
+    \raggedright #1\end{minipage}}\endgroup\par\smallskip}
+\newcommand{\SimShort}[1]{\begingroup
+  \setlength{\fboxsep}{1.5pt}\setlength{\fboxrule}{.45pt}%
+  \fcolorbox{LedgerSimPlum!65}{LedgerSimPlum!5}{#1}\endgroup}
+
+% Shared instructions of the public circuit and the simulator's private source.
+\newcommand{\RoundStateKeyDraw}{Generate
+  $(\statepk_s,\statesk_s)\sample\PKE.\KeyGen(1^\lambda)$
+  with message length $\nu_{s-1}$.}
+\newcommand{\RoundSampleTuple}{\bigl(\GC_s,\statepk_s,(\inputpk_{s,a})_a,
+  \LabelPackets_s,(\OutputPackets_{s,j})_j\bigr)}

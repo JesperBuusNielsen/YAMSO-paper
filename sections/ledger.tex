@@ -135,106 +135,19 @@ record this same status, and an allowed corruption discloses the retained
 state associated with that pid.  The ledger neither checks signatures nor
 interprets posted messages.
 
+\input{figures/ledger-code}
 \begin{figure}[p]
 \centering
 \fbox{%
 \begin{minipage}{0.95\textwidth}
 \small
 \textbf{The ledger $\FLedger[\Pi]$.}
-Public state consists of $L$; $r$ is the number of $\Tick$ entries in $L$.
-For each registered $\pk$, retain its class, $\sk_\pk$, random tape
-$\rho_\pk$, full history $\History_\pk$, cumulative input list $x_\pk$, and flags
-$\HasSpoken_\pk,\Corrupted_\pk$.
-After the first tick, also retain the fixed snapshot $L_r$ and input
-snapshots $x_{\pk,r}$ for application pids registered at round start,
-the public assignment record $\Roles_r$, a list $\MaySpeak_r$ of permitted
-speakers, a list $\MustRun_r$ of
-eligible pids, and a set $\HasRun_r$ of pids whose step algorithm has
-already executed in round $r$.  Retain the round's pending private outputs
-in a list $\PendingOutputs_r$.
-
+\LedgerState
 \begin{description}
-\item[Initialization.]
-  Sample $\crs\sample\CRS(1^\lambda)$, set
-  $L=((\Setup,\sid,\crs))$ and initialize an empty registry.
-
-\item[$\Register(\Class)$ from the adversary.]
-  For a valid class, sample $(\pk,\sk_\pk)\sample
-  \Gen(1^\lambda,\crs,\Class)$.
-  Reject an already registered $\pk$; otherwise store its class and
-  $\sk_\pk$.  Initialize $\History_\pk$ with $\Gen$'s input tuple, random tape,
-  and sequence of local configurations through termination, including
-  its returned keys.  Initialize an independent private
-  step tape $\rho_\pk$, set $x_\pk=()$ and both flags false, and append
-  $(\Register,\pk,\Class)$ to $L$.
-  For class $\Computation$, independently set
-  $\Corrupted_\pk\sample\mathsf{Bernoulli}(p)$ and, if true, disclose
-  its state and history to the adversary; pid $\pk$ is then corrupted
-  from registration.  Return $\pk$ to the adversary.  For class
-  $\Application$, also output $\pk$ to pid $\pk$.
-
-\item[$\Read$ from the adversary.]
-  Return the current $L$ to the adversary.
-
-\item[$\Input(u)$ from party $\pid=\pk$.]
-  If $\pk$ is an honest application party, append $(|L|,u)$ to $x_\pk$
-  and record its arrival in $\History_\pk$.
-  Ignore inputs to computation parties; route a corrupted
-  application party's inputs to the adversary.
-
-\item[Clock tick from $\FClock$.]
-  Before the first tick, ignore $\Activate$ and $\Post$ commands.
-  If $r>0$, perform the internal $\EndRound$ sweep below for round $r$.
-  Append $\Tick$ to $L$, let $r$ be its tick count, and fix $L_r=L$.
-  For each registered application pid $\pk$, fix $x_{\pk,r}=x_\pk$.
-  Compute $(\Roles_r,\MaySpeak_r)=\Schedule(L_r)$ and remove from
-  $\MaySpeak_r$ every $\pk$ with $\HasSpoken_\pk=\top$.
-  Let $\MustRun_r$ list the pids in $\MaySpeak_r$ together with all
-  unspoken application pids, without repetition and in registration order.
-  Set $\HasRun_r=\varnothing$ and $\PendingOutputs_r=()$.
-
-\item[$\Activate(\pk)$ from the adversary.]
-  Require $\pk\in \MustRun_r\setminus \HasRun_r$ and $\Corrupted_\pk=\bot$.
-  If $\Class_\pk=\Computation$, run
-  \[
-    m_\pk\gets\ComputationStep(\pk,\sk_\pk,L_r;\rho_\pk).
-  \]
-  Otherwise run
-  \[
-    (y_\pk,m_\pk)\gets\ApplicationStep(\pk,\sk_\pk,L_r,x_{\pk,r};\rho_\pk).
-  \]
-  Append to $\History_\pk$ the round $r$, the input tuple supplied to
-  the step algorithm, the random bits read, and its sequence of local
-  configurations through termination, including its returned value.
-  Add $\pk$ to $\HasRun_r$.
-  If $\pk\in \MaySpeak_r$ and $m_\pk\neq\bot$, append
-  $(\Message,r,\pk,m_\pk)$ to $L$ and set $\HasSpoken_\pk=\top$.
-  For an application pid with $y_\pk\neq\bot$, append $(\pk,y_\pk)$
-  to $\PendingOutputs_r$.
-
-\item[$\Post(\pk,m)$ from the adversary.]
-  Require $m\in\{0,1\}^*$, $\pk\in \MaySpeak_r$, $\Corrupted_\pk=\top$,
-  and $\HasSpoken_\pk=\bot$.
-  Append $(\Message,r,\pk,m)$ to $L$ and set $\HasSpoken_\pk=\top$.
-
-\item[$\EndRound$ (internal sweep at a clock tick).]
-  Visit $\MustRun_r$ in registration order.  For each $\pk$ still honest and
-  not in $\HasRun_r$, perform the steps of $\Activate(\pk)$.
-  Append $(\NoMsg,r,\pk)$ to $L$ for every $\pk\in \MaySpeak_r$ that did not
-  post, in registration order.
-  For each $(\pk,y)\in\PendingOutputs_r$, in registration order,
-  output $y$ to pid $\pk$.
-
-\item[On corruption of pid $\pk$.]
-  The adversary may corrupt this pid if $\Class_\pk=\Application$ or
-  $\HasSpoken_\pk=\top$.  Set $\Corrupted_\pk=\top$ and disclose its
-  $\sk_\pk$, all sampled bits of $\rho_\pk$, $x_\pk$, its speaking
-  flag, and complete retained history to the adversary.
-  Subsequently the ledger no longer executes the pid's step algorithm.
-  The adversary can use $\Post$ to post on behalf of the corrupted pid.
+\LedgerOpeningHandlers
+\LedgerClosingHandlers
 \end{description}
-Reject malformed commands and commands naming an
-unregistered key.
+\LedgerRejectMalformed
 \end{minipage}}
 \caption{Execution of a YASO protocol.  Silence preserves protection for
 an initially honest computation party; only an actual posting sets

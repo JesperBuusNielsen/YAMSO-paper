@@ -7,7 +7,8 @@ An input provider authenticates its input record using a one-time signature.  Th
   \sig\sample\Sign(\sigsk,m),\qquad
   \Verify(\sigvk,m,\sig)\in\{\top,\bot\}.
 \]
-An honestly generated signature verifies except with negligible probability.  Given $\sigvk$
+Verification is deterministic. For any efficient choice of $m$ after seeing
+$\sigvk$, an honest signature on $m$ verifies except with negligible probability. Given $\sigvk$
 and at most one chosen-message signature, producing a valid signature on a
 fresh message before key exposure has negligible probability (Appendix~\ref{app:signatures}).
 Key-generation and signing coins are disclosed on corruption.  One instantiation signs a collision-resistant digest of the input record

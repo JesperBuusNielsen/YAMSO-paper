@@ -1,106 +1,88 @@
-\begin{figure}[p]
+\begin{figure}[!tb]
 \centering
 \begingroup
-\definecolor{YasoControl}{HTML}{70516F}
-\resizebox{\linewidth}{!}{%
-\begin{tikzpicture}[x=1cm,y=1cm,font=\fontsize{11.5}{14}\selectfont,
- >={Latex[length=1.7mm]},
- entity/.style={draw=black!65,rounded corners=.8mm,line width=.6pt,fill=white},
- flow/.style={->,draw=YasoControl,line width=.75pt},
- lab/.style={align=left,text=YasoControl,fill=white,inner sep=2pt}]
-\draw[entity] (0,0) rectangle (18,-.65);
-\node at (9,-.325) {Environment $\mathcal Z$};
-\draw[entity,draw=YasoControl] (0,-3.25) rectangle (18,-20.05);
-\node[font=\sffamily\bfseries\large,text=YasoControl] at (9,-3.7)
- {Simulator $\mathcal S$: protocol execution with seven hooks};
-\draw[entity] (0,-23.65) rectangle (18,-24.35);
-\node at (9,-24) {$\FMPC[G]$};
-
-\draw[flow] (.35,-.65)--(.35,-3.25);
-\draw[flow] (17.65,-3.25)--(17.65,-.65);
-\node[lab,anchor=west] at (.65,-1.9)
- {$\Register(\Class),\ \Read,\ \Activate(\pk),\ \Post(\pk,m)$\\
-  Corruption of $\pid$; random-oracle query $q$};
-\node[lab,anchor=east,align=right] at (17.35,-1.9)
- {$\pk$, ledger $L$; oracle answer\\
-  Exposed keys, tapes, inputs, and local histories\\
-  Queued $(\pid,v)$ for corrupt pids};
-
-\node[anchor=north west,inner sep=0pt,text width=16.8cm,align=left] at (.6,-4.25) {
-Execute the ledger and protocol of Sections~\ref{sec:ledger}--\ref{sec:construction}
-with the seven hooks below.  Section~\ref{sec:simulator-logistics} specifies
-how ideal-task events are connected to this execution.  The hook definitions
-in Section~\ref{sec:simulator-hooks} are the only definitions of the
-cryptographic changes.
-};
-\draw[black!20] (.6,-5.9)--(17.4,-5.9);
-
-\node[anchor=north west,inner sep=0pt,text width=16.8cm,align=left] at (.6,-6.15) {
-\renewcommand{\arraystretch}{1.12}
-\setlength{\tabcolsep}{0pt}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{13.0cm}@{}}
-\hyperref[hook:sampling]{$\Sampling_0$} &
-At setup and on oracle queries: $\Setup$, $\QueryRO$.
-At allocation: $\Reserve(s)$.  Supplies the memoized source used by the
-public-sampler simulation.\\[14pt]
-\hyperref[hook:input-encryption]{$\InputEncryption_0$} &
-In $\SampleCircuit_s$, step~1 and its input-decryption-tape draw:
-$\Prepare(s,a)$.  At an honest input posting: $\Post(s,a,\xpub)$.
-At corruption: $\Corrupt(s,a,m)$.  For a selected corrupt ciphertext:
-$\Extract(s,a,c)$.\\[14pt]
-\hyperref[hook:state-ciphertext]{$\StateCiphertext_0$} &
-At input closure: $\StateCiphertext_0(s)$ supplies the outgoing state
-ciphertext.  Defers its encryption-tape choice from sample preparation.
-The protocol's state-key generation is unchanged.\\[14pt]
-\hyperref[hook:output-pads]{$\OutputPads_0$} &
-At $\SampleCircuit_s$'s pad draw in step~2, call $\Prepare(s)$ once;
-use its returned vector as the output packets in step~4.  At input closure: $\Close(s,\boldsymbol y_s^{\mathsf{cor}})$.
-At recipient corruption: $\Corrupt(s,j,y)$.\\[14pt]
-\hyperref[hook:garbling]{$\Garbling_0$} &
-In $\SampleCircuit_s$, step~2: $\Prepare(s)$.
-At input closure: $\Encode(s,(c_s,z_s,\ypub_s))$.
-These replace garbling and input encoding.\\[14pt]
-\hyperref[hook:sharing]{$\Sharing_0$} &
-In $\SampleCircuit_s$, step~3: $\Prepare(s)$.
-After the input encoding is fixed: $\Open(s,\InputBits_s,X_s)$.
-These determine the label packets and the selected share plaintexts.\\[14pt]
-\hyperref[hook:deliveries]{$\Deliveries_0$} &
-At registration: $\Register(\Class,\beta,h)$.
-Called by the sampling, sharing, and output-pad hooks:
-$\Packet(P,m)$ and $\Bind(P,m)$.
-Owns delivery-key generation, designated ciphertexts, and receiver explanations.\\
-\end{tabular}
-};
-
-\draw[black!20] (.6,-17.0)--(17.4,-17.0);
-\node[anchor=north west,inner sep=0pt,text width=16.8cm,align=left] at (.6,-17.25) {
-\textbf{Reading the description.} This figure is a call map.
-Section~\ref{sec:simulator-logistics} determines when calls occur;
-Section~\ref{sec:simulator-hooks} defines each hook once.
-Corruption disclosures and the abort checks are specified in
-Section~\ref{sec:simulator-checks}.
-\par\smallskip
-\textbf{Proof.} Section~\ref{sec:hybrids-details} changes versions of these
-same hooks.  Identifying the final execution with the real protocol is a
-separate final step.
-};
-
-\draw[flow] (.35,-20.05)--(.35,-23.65);
-\draw[flow] (17.65,-23.65)--(17.65,-20.05);
-\node[lab,anchor=west] at (.65,-21.85)
- {$\Register(),\ \Announce(s),\ \Proceed(s)$\\
-  $\CommitInput(s,a)$\\$\CorruptInput(s,a,x)$; corruption of $\pid$};
-\node[lab,anchor=east,align=right] at (17.35,-21.85)
- {$\pk,\widetilde c,\tau_P,\sigsk,\rho_{\mathsf{sig}}$\\
-  $(s,F_s,\boldsymbol{\pid}_s,\ReadyTick_s)$\\
-  Input notices with $\xpub$; $\SelectedInput$ indices\\
-  $(s,\xpub_s,\ypub_s)$; corrupt outputs and records\\
-  $(\Deliver,r,\pid,v)$};
-\end{tikzpicture}}
+\begin{tikzpicture}[
+  font=\small, >=Latex, outer sep=0pt,
+  entity/.style={draw=LedgerSimPlum,line width=.65pt,rounded corners=1.5pt,
+                 minimum width=.985\linewidth,inner xsep=4pt,inner ysep=5pt},
+  exchange/.style={anchor=north,inner xsep=0pt,inner ysep=5pt,
+                   text=LedgerSimPlum},
+  message/.style={->,draw=LedgerSimPlum,line width=.75pt}
+]
+\node[entity] (env) {Environment $\mathcal Z$};
+\node[exchange] (top) at (env.south) {%
+  \begin{minipage}{.90\linewidth}\small
+  \begin{minipage}[c]{.465\linewidth}\raggedright
+    $\Register(\Class),\ \Read,\ \Activate(\pk),\ \Post(\pk,m)$\\
+    Corruption of $\pid$\\
+    Random-oracle query $q$
+  \end{minipage}\hfill
+  \begin{minipage}[c]{.525\linewidth}\raggedleft
+    $\pk$, ledger $L$, oracle reply $\Sampling_0.\QueryRO(q)$\\
+    Exposed keys, tapes, inputs and histories\\
+    Relayed inputs and queued $(\pid,v)$ for corrupt pids
+  \end{minipage}
+  \end{minipage}};
+\node[entity,anchor=north] (sim) at (top.south) {%
+  \begin{minipage}{.93\linewidth}\small
+  \textbf{Simulator $\mathcal S$}\quad Runs $\FLedger[\Pi]$ with the following replacement hooks.
+  \par\medskip
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{.195\linewidth}@{\hspace{.017\linewidth}}%
+      >{\raggedright\arraybackslash}p{.374\linewidth}@{\hspace{.017\linewidth}}%
+      >{\raggedright\arraybackslash}p{.397\linewidth}@{}}
+    \textbf{Hook} & \textbf{Version 0} (simulator) & \textbf{Version 1} \\[3pt]\hline
+    \noalign{\vskip 4pt}
+    \LedgerHook{sampling}{\Sampling} &
+      Simulate $U$ and the oracle replies. Reserve each round description. &
+      Generate $U\sample\Setup^H(1^\lambda)$ and answer $q$ with $H(q)$.\\\noalign{\vskip 3pt}
+    \LedgerHook{input-encryption}{\InputEncryption} &
+      Reserve the input ciphertext. Explain the sender tape or receiver key on corruption. &
+      Generate the input key pair. At posting, encrypt $\xsec_{s,a}$.\\\noalign{\vskip 3pt}
+    \LedgerHook{state-ciphertext}{\StateCiphertext} &
+      Encrypt $0^{\nu_s}$ under $\statepk_{s+1}$. &
+      Encrypt $\sigma_s$ with fresh coins at closure. \emph{Version 2} fixes $\rho_s$ at preparation.\\\noalign{\vskip 3pt}
+    \LedgerHook{output-pads}{\OutputPads} &
+      For a still-honest recipient, choose the masked bit $z_{s,j}$ at closure and explain its pad on corruption. &
+      Choose the pads $r_s$ at preparation. Set $z_s=\ysec_s\oplus r_s$ at closure.\\\noalign{\vskip 3pt}
+    \LedgerHook{garbling}{\Garbling} &
+      Simulate $\GC_s$ from $\Topo(C_s)$ and $X_s$ from $(c_s,z_s,\ypub_s)$. &
+      Garble $C_s$ and encode $\InputBits_s$ with its encoding key.\\\noalign{\vskip 3pt}
+    \LedgerHook{sharing}{\Sharing} &
+      Draw shares for corrupt members. Complete each selected label sharing at closure. &
+      Prepare both label sharings for each wire before the inputs arrive.\\\noalign{\vskip 3pt}
+    \LedgerHook{deliveries}{\Deliveries} &
+      Reserve a ciphertext with each simulated key. Explain the receiver tape for the required plaintext. &
+      Generate delivery keys and encrypt the shares and pads.
+  \end{tabular}
+  \par\smallskip
+  \SimAddition{\textbf{Grey boxes mark simulator bookkeeping.} Examples are sending
+    $\CommitInput(s,a)$ to $\FMPC$ and completing a party's history on corruption.}
+  \end{minipage}};
+\node[exchange] (bottom) at (sim.south) {%
+  \begin{minipage}{.90\linewidth}\small
+  \begin{minipage}[c]{.435\linewidth}\raggedright
+    $\Register(),\ \Announce(s),\ \Proceed(s)$\\
+    $\CommitInput(s,a)$\\
+    $\CorruptInput(s,a,(\xsec,\xpub))$\\
+    Corruption of $\pid$
+  \end{minipage}\hfill
+  \begin{minipage}[c]{.555\linewidth}\raggedleft
+    $(P,\widetilde c_P,\tau_P,\sigsk_P,\rho_P^{\mathsf{sig}})$\\
+    $(s,F_s,\boldsymbol{\pid}_s,\ReadyTick_s)$\\
+    $(\Input,\pid,j,s,a,\xpub)$ or $(\Input,\pid,j,\bot)$\\
+    $(\SelectedInput,s,a,j)$\\
+    $(s,\xpub_s,\ypub_s)$ and corrupt recipients' bits $\boldsymbol y_s^{\mathsf{cor}}$\\
+    Corruption records, relayed inputs and $(\Deliver,r,\pid,v)$
+  \end{minipage}
+  \end{minipage}};
+\node[entity,anchor=north] (ideal) at (bottom.south) {Ideal task $\FMPC[G]$};
+\foreach \upper/\lower in {env/sim,sim/ideal}{
+  \draw[message] ([xshift=4pt]\upper.south west) -- ([xshift=4pt]\lower.north west);
+  \draw[message] ([xshift=-4pt]\lower.north east) -- ([xshift=-4pt]\upper.south east);
+}
+\end{tikzpicture}
 \endgroup
-\caption{Where the simulator invokes its seven replacement hooks.
-The definitions appear once in Section~\ref{sec:simulator-hooks}; this figure
-contains their call sites.  Application I/O and clock connections are
-as in Figure~\ref{fig:model-simulation}.}
+\caption{The simulator in Figure~\ref{fig:model-simulation}. Blue boxes identify
+replacement hooks. Each name links to its definition in Section~\ref{sec:simulator-hooks}.}
 \label{fig:simulator-patches}
 \end{figure}
