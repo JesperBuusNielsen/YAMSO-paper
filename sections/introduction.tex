@@ -1,80 +1,105 @@
 \section{Introduction}
 \label{sec:introduction}
 
-The YOSO model, for \emph{You Only Speak Once}, was proposed to study
-protocols built from parties that send one message and then have no
-further role~\cite{GentryEtAl2021YOSOFull}.  Its motivating protection
-against adaptive compromise is simple.  Prepare the message, erase all
+In the YOSO(\emph{You Only Speak Once}) model for secure
+computation protocols, parties send only one message and then have no
+further role~\cite{GentryEtAl2021YOSOFull}.  The main motivation was to
+protect against adaptive corruption, while at any given time, only a small
+committee does the work.
+Parties prepare a message, erase all
 other state, and send.  If speaking reveals where the party can be
 attacked, corruption then arrives too late.  The message has already
 been sent, and the secrets used to compute it are gone.
 
-Do we really need the erasure?  Reliable deletion may be unavailable,
+In this work, we ask if we really need the erasure?  Reliable deletion may be unavailable,
 for instance when a cloud provider retains snapshots or state must be
-kept for later inspection.  Suppose that every speaker can be corrupted
-immediately afterward, revealing its full retained state.  At first
-the answer seems clear.  After everyone has spoken, the adversary knows
-everything.  But not everyone need to speak.  An initially honest
+kept for later inspection.  So, suppose instead that every speaker can be corrupted
+immediately afterward, revealing its full retained state.  At first, it may seem clear
+that all security is gone.  After everyone has spoken, the adversary knows
+everything.  But note that not everyone needs to speak!  An initially honest
 party assigned only to help with the computation can remain silent
 forever and keep its secrets.
-We therefore call the model \emph{You Atmost Speak Once} (YASO).
-YOSO already permits silence.  Without erasure, the decision to leave
+We therefore call our new model \emph{You At most Speak Once} (YASO).
+YOSO already permits silence, but without erasure. By contrast, in YASO,
+ the decision to leave
 some roles silent becomes part of the protocol's protection.
+On a very intuitive level, one can see already now that garbled circuits 
+might be useful  in this context: garbling is based on having
+two secrets for each input bit to the circuit, only of these should become 
+known, while the other remains secret -- exactly the selective disclosure
+mechanism we can do in YASO. We return to this in more detail below.
 
-\paragraph{A theoretical model for discovering techniques.}
-Our purpose is to isolate this resource and ask what secure computation
-can achieve under a severe restriction.  The spirit is similar to that
-of the private simultaneous messages model, introduced by Feige, Kilian,
+Seen from a theory point of view, our goal
+is to focus on the option to stay silent as a resource and ask 
+what secure computation can achieve under the severe restriction that
+anyone who speaks becomes corrupt immediately.  This is similar in spirit to
+the private simultaneous messages model, introduced by Feige, Kilian,
 and Naor and developed by Ishai and
 Kushilevitz~\cite{FeigeKilianNaor1994MinimalModel,IshaiKushilevitz1997PSM}.
-A deliberately idealized model can
+Namely, a deliberately idealized model can
 suggest techniques with uses beyond the setting in which they were
-discovered.  That said, we propose two practical settings to illustrate where
-such techniques could be useful.
+discovered.
+
+But we also offer concrete constructions, that - at least in principle - could make sense in 
+practical settings.
+Namely, what we show in the following is that MPC in the YASO model is indeed possible, 
+assuming  we have enough parties, each with a key pair assigned to them, such that
+each party holds a secret key while the set of public keys is on a public ledger, but initially
+the relation between public keys and parties is not known.
+Of course, one may ask where these keys are supposed to come from? 
+We now describe two practical settings where this question can be answered.
 
 \paragraph{Publishing from behind a firewall.}
-Consider an MPC service in a perimeter network (a DMZ).  Each company
-keeps its private data behind its firewall and publishes a protected
+Consider an MPC service in a perimeter network (a DMZ), where a set of companies 
+offer secure computation of certain functions on their private data.  Each company
+keeps its private data behind its firewall and publishes a protected (encrypted)
 input to a public ledger, much as an internal application might publish
-content to a web server in a DMZ.  All messages across the company
-firewall go outward to the ledger.  A client submits its request to
+content to a web server in a DMZ.  The companies can also set up some workers in the DMZ,
+at different hosting services, to help do the computation. A client submits a request to
 the perimeter service.  Upon payment for an approved function $F$, the
-workers there compute $F(D)$ on the companies' combined data $D$ and
-return the result privately to the client.  The machines holding the
-plaintext never have to accept a client request.  A company could also
-publish public keys for workers it has placed at different hosting
-providers.  The first posting under such a key may identify its host.
-Even if the worker then deletes its key and shuts down, the provider
-may retain a snapshot for later inspection.
+workers in the DMZ compute $F(D)$ on the companies' combined data $D$ and
+return the result privately to the client.  This way, the  machines on the inside holding the
+plaintext never have to talk to the clients.  We can reasonably
+assume that companies can set up their workers with secret keys and publish
+the public keys. However, as soon as a worker posts
+something tied to its public key, this may identify its host and thus where it can be attacked.
+Even if the worker then deletes its secret key and shuts down, the provider
+may retain a snapshot for later inspection. Thus, this setting fits into the YASO model.
 
 \paragraph{Supplying fresh keys recursively.}
 Consider an ongoing computation whose participants can come and go,
-as in fluid MPC~\cite{ChoudhuriEtAl2021FluidMPC}.  Where might the
-next set of YASO keys come from?  Starting with an initial set, the
+such as in fluid MPC~\cite{ChoudhuriEtAl2021FluidMPC}.  Assume we have 
+initially a large enough set of parties and keys to enable YASO MPC. 
+Once we execute the MPC, this will ``consume'' parties once they speak,
+so we have to ask where next set of YASO keys can come from?
+The idea is that the
 current YASO computation could use private random inputs to generate
 a fresh batch of key pairs for each participating party.  For a party
-with receiving key $\pk$, it publishes the new public keys
-$(\pk_i)_i$ and an encryption of the corresponding secret keys
-$(\sk_i)_i$ under $\pk$.  The party reads the ledger and decrypts
+with receiving key $\pk$, the computation will produce the new public keys
+$\{\pk_i \}$ and an encryption of the corresponding secret keys
+$\{\sk_i \}$ under $\pk$.  The party reads the ledger and decrypts
 locally.  It can reserve one fresh key to receive its following batch
 and install the others on fresh workers.  Those workers can run the
 next YASO computation, which in turn supplies the next keys.  The
-party can thus keep receiving keys without ever posting under a
-receiving key.  Each party is trusted with its own batch.
+party can thus keep receiving keys without ever posting anything that
+can be tied to $\pk$.  Each party is trusted with its own batch.
 
 Batching could move provisioning off the online path.  If preparing
 workers in parallel takes time $T$ and an online round trip takes time
 $\tau$, a reserve of $\lceil T/\tau\rceil$ rounds' worth of workers
 can cover the delay while the next batch is prepared.
 
+
+
 \paragraph{The ledger and corruption model.}
-In our model, a synchronous public ledger supplies a setup string, generates
+In our model, we assume a synchronous public ledger. It supplies a setup string, generates
 key pairs at registration, and records public keys and messages.  Everyone sees the same
 record.  Each party may post at most once, and subsequent corruption
 cannot withdraw or overtake an honest posting.  Parties retain their
 secret state and randomness.
+
 We call input providers and output recipients \emph{application parties}.
-The \emph{computation parties} perform the auxiliary work on their behalf.
+The \emph{computation parties} perform auxiliary work on their behalf.
 
 Each computation party is independently corrupt at registration with
 probability $p$.  Our construction uses $p<1/3$.  This abstracts a
@@ -86,63 +111,83 @@ computation party is protected from targeted corruption while silent.
 Once it speaks, the adversary may corrupt it, and may do so for every
 speaker.
 
-Application roles are often tied to particular users.  The adversary
-may choose to corrupt any input provider or output recipient at any
+We treat the application parties differently from the computation parties
+because application roles are often tied to particular physical users, whereas
+computation parties can be virtual machines that are installed at various locations
+only for the purpose of helping with the computation.  Therefore, we allow
+the adversary to corrupt any input provider or output recipient at any
 time, even while silent.  It may also choose to leave them honest, in
 which case their private data must remain protected.
 
 \paragraph{The task and construction.}
 Our protocol UC-realizes ongoing MPC in this ledger model
 (Theorem~\ref{thm:yaso-mpc}).
-Each I/O round applies a public Boolean circuit to the current private
+
+In each round the goal is to apply securely a public Boolean circuit to the current private
 state and new secret inputs. It produces the next state, private outputs
 for designated recipients, and one common public output. Public inputs
 and outputs determine the choice of later circuits.
 
-Each round uses an independently sampled garbling. To pass state between
-two garblings, prepare the successor first. The successor
-garbling comes with a public key and contains the matching secret key.
-The current circuit takes that public key as input and encrypts its
-outgoing state under it. Anyone can carry the ciphertext forward for
+Our setup fixes a bound on the size of each circuit,  but it allows for an
+ongoing computation with no advance bound on the number of rounds.
+
+Each round uses an independently sampled garbling of the circuit
+to compute in this round. 
+To pass state between
+two garblings, we prepare the successor first. The successor
+garbling comes with a public key and contains the matching secret key
+hardwired in the circuit.
+The previous circuit takes that public key as input, encrypts its
+outgoing state under it and outputs the ciphertext for 
 the successor to decrypt. This requires one round of lookahead in circuit
-selection. Applications can insert identity rounds when the next circuit
+selection. Applications can work around this by inserting identity rounds when the next circuit
 depends on the most recent public inputs or outputs. Adaptive
 garbling allows the incoming ciphertext and successor key to be supplied
 after the garbling is public~\cite{HemenwayEtAl2016AdaptiveGarbling}.
 
-Who garbles the round? With the adaptive universal sampler of Hofheinz
-et al.~\cite{HofheinzEtAl2016UniversalSamplers}, everyone derives the
-same garbling and encrypted packets from public parameters and a round
-description, and no participant needs the garbler's coins. The description
-fixes the round circuit and the participants' registered encryption keys
-(their \emph{delivery keys}) before a fresh committee releases the nonce
-that completes it. Substituting a delivery key changes the description.
-In the sampler's ideal experiment, each distinct description has its own
-independent random tape.
+The question then becomes: who does the garbling and the key generation? 
+For this we use the adaptive universal sampler of Hofheinz
+et al.~\cite{HofheinzEtAl2016UniversalSamplers}. It allows everyone to 
+locally derive a sample from an agreed distribution. 
+The construction uses indistinguishability obfuscation in the
+random-oracle model.
+In our case the parties will all derive the
+same garbled circuit and public encryption key from public parameters and a public round
+description. Crucially, the sampler ensures that the  coins used for 
+the garbling remain protected. The description
+fixes the circuit to compute in this round and the participants' registered encryption keys
+(their \emph{delivery keys}) before a fresh committee releases a nonce
+that forms the final part of the input to the sampler. The nonce ensures that each
+garbled circuit is sampled with its own independent random coins.
 
-An input provider signs its public input together with an encryption of
-its secret input under a fresh key from the sample. Its first valid record
-before the deadline fixes both. The input records, incoming state ciphertext,
-and successor key now supply public bits to the garbling.
-For each wire, the sampler shares its two labels among disjoint committees
-and encrypts each share under its member's delivery key. Honest members of
-the selected committee post their keys so anyone can reconstruct the
-label. Honest members of the other committee stay silent and are never
+
+An input provider posts a signed input record containing its public input together 
+with an encryption of its secret input under the key that comes with the garbling. 
+These input records, incoming state ciphertext,
+and the successor key form public input bits to the garbled circuit.
+For each input wire, the sampler has (robustly) secret-shared the two wire labels 
+$L_0, L_1$ among disjoint committees $C_0, C_1$ 
+by encrypting each share under the public keys of the members.
+For input bit $b$, members of $C_b$ post their shares so anyone can reconstruct $L_b$. 
+Honest members of the other committee stay silent and are never
 reassigned. Corrupting every speaker still yields no honest share of the
-unused label. This also protects the state transfer. Releasing both labels
-on every successor-key wire would let an evaluator redirect the encrypted
-state to its own key.
+unused label.
 
-Each private output is masked with a pad encrypted to its recipient.
-Full non-committing encryption lets the simulator explain a provider's
-encryption coins after an honest posting or decrypt its submission if
-corruption comes first. Committee shares and output pads need only
-receiver non-committing encryption. Full NCE permits constant ciphertext
+Once input labels are public, anyone can evaluate the garbled circuit.
+Each circuit generates public output, but we can implement 
+private output by masking with a pad encrypted to its recipient, where the sampler
+generates the ciphertext.
+
+We use non-committing encryption to let the simulator explain a party's
+encryption coins if it is corrupted after an honest posting (or decrypt its submission if
+corruption comes first). Committee shares and output pads need only
+receiver non-committing encryption. We note that full NCE can be done with
+constant ciphertext
 expansion for long inputs~\cite{BrakerskiEtAl2020ConstantNCE}.
 Section~\ref{sec:overview-construction} follows one round from preparation
-to evaluation. The sampler uses indistinguishability obfuscation in the
-random-oracle model. Setup fixes bounds for each sample and serves an
-ongoing computation with no advance bound on the number of rounds.
+to evaluation. 
+
+ 
 
 \subsection{Related work}
 \label{sec:related-work}
