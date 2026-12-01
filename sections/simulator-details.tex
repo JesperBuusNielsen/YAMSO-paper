@@ -1,65 +1,11 @@
 \section{Simulator}
 \label{sec:simulator-details}
 
-The simulator for Theorem~\ref{thm:yaso-mpc} runs $\FLedger[\Pi]$,
-connects its application pids to $\FMPC$, and uses seven replacement
-hooks for the cryptographic operations. Figure~\ref{fig:simulator-patches}
-shows its two interfaces and gives the key to the marked instructions
-in the simulator figures.
-
-\subsection{Bad events}
-\label{sec:simulator-bad-events}
-
-The simulator halts on the first of the following events. Each definition
-specifies the instruction at which the simulator tests for it.
-\begin{description}
-  \item[$\BadCommittee$.] At allocation
-    (Figure~\ref{fig:simulated-schedule-events}, first row),
-    $\Sampling_0.\Reserve(s)$ finds more than $t$ initially corrupted
-    members in the nonce committee or in any label committee for round $s$.
-
-  \item[$\BadEarlyQuery$.] In the same call, after recovering $Q_s$,
-    the simulator forms the exact description $d=\SampleCircuit_s$.
-    The event occurs if the private sample source has already stored
-    $T[d]$ before this reservation (Figure~\ref{fig:simulated-source}).
-    The table includes calls by $\SimSetup$, $\SimRO$, and the
-    $\BadSample$ test below.
-
-  \item[$\BadForgery$.] $\Inputs.\Select$ accepts $(q,\sig)$ for provider $(s,a)$
-    while that provider is honest and has not signed $q$. Test on selection in
-    Figure~\ref{fig:simulated-ledger}, $\Post$, and
-    Figure~\ref{fig:protocol-schedule}, $\PublicData$, item~1, $\InputPhase(s)$.
-    Compare $q$ with the provider's signing record
-    (Figure~\ref{fig:signed-encrypted-inputs}).
-
-  \item[$\BadSample$.] On each public sampling call made by the simulated
-    ledger or an honest step, let $p$ be the returned value for description
-    $d$. Call the private source $\SimSample(d)$ and halt if its answer
-    differs from $p$. This applies to $\Coin.\Prepare$
-    (Figure~\ref{fig:shared-coins}), including its call in $\Reserve(s)$,
-    and to the round sample in Figure~\ref{fig:protocol-schedule},
-    $\PublicData$, item~1, $\CoinPhase(s)$.
-
-  \item[$\BadRelease$.] In $\Reserve(s)$, the private nonce recovery
-    must yield a $\lambda$-bit $Q_s$. At sample preparation
-    (Figure~\ref{fig:simulated-source}, item~3), the designated tuple must
-    admit the encoding of Figure~\ref{fig:distribution-circuit}. Halt on either failure.
-    In each execution of
-    $\PublicData$, item~1 of Figure~\ref{fig:protocol-schedule}, compare
-    each public nonce recovery in $\CoinPhase(s)$ with the reserved $Q_s$.
-    In $\LabelPhase(s)$ compare the recovered encoding and its evaluated
-    output with $X_s$ and $(c_s,z_s,\ypub_s)$ fixed at input closure
-    (Figure~\ref{fig:simulated-schedule-events}). A missing or unequal
-    result in any such comparison is $\BadRelease$, as is a failure to parse
-    $X_s$ when $\Sharing_0.\Open$ prepares its shares at input closure.
-\end{description}
-
-We compare executions up to the first bad event and bound its probability
-in the hybrids. Table~\ref{tab:bad-events} gives the experiment in which
-each bound is proved. To carry a bound across a switch, the reduction
-can return the bit indicating that this event occurred first. This uses
-only observations available in its two challenge games;
-Section~\ref{sec:hybrid-experiments} identifies them.
+The simulator $\mathcal S$ runs a local copy of $\FLedger[\Pi]$ to answer
+the environment's ledger commands. Figure~\ref{fig:simulator-patches}
+shows the messages $\mathcal S$ exchanges with the environment and with
+$\FMPC$. In the figures that follow, grey boxes mark simulator bookkeeping
+and blue boxes mark calls to the seven replacement hooks.
 
 \input{figures/simulator-patches}
 
@@ -87,6 +33,8 @@ $\CorruptInput(s,a,x)$ to $\FMPC$.
 \label{sec:simulator-hooks}
 
 The following seven entries define the cryptographic replacements.
+The simulator halts on the first bad event it detects at the instructions
+specified in Section~\ref{sec:simulator-bad-events}.
 A designated sample has exactly the five-component output tuple of
 Figure~\ref{fig:distribution-circuit}.  State-transfer key generation,
 signing-key generation, and the public algorithms not replaced below
@@ -257,6 +205,60 @@ once; repeated disclosures or sample requests reuse it.
    nonce ciphertexts or a later designated packet use ordinary encryption.
  \end{enumerate}
 \end{description}
+
+\subsection{Bad events}
+\label{sec:simulator-bad-events}
+
+The simulator halts on the first of the following events. Each definition
+specifies the instruction at which the simulator tests for it.
+\begin{description}
+  \item[$\BadCommittee$.] At allocation
+    (Figure~\ref{fig:simulated-schedule-events}, first row),
+    $\Sampling_0.\Reserve(s)$ finds more than $t$ initially corrupted
+    members in the nonce committee or in any label committee for round $s$.
+
+  \item[$\BadEarlyQuery$.] In the same call, after recovering $Q_s$,
+    the simulator forms the exact description $d=\SampleCircuit_s$.
+    The event occurs if the private sample source has already stored
+    $T[d]$ before this reservation (Figure~\ref{fig:simulated-source}).
+    The table includes calls by $\SimSetup$, $\SimRO$, and the
+    $\BadSample$ test below.
+
+  \item[$\BadForgery$.] $\Inputs.\Select$ accepts $(q,\sig)$ for provider $(s,a)$
+    while that provider is honest and has not signed $q$. Test on selection in
+    Figure~\ref{fig:simulated-ledger}, $\Post$, and
+    Figure~\ref{fig:protocol-schedule}, $\PublicData$, item~1, $\InputPhase(s)$.
+    Compare $q$ with the provider's signing record
+    (Figure~\ref{fig:signed-encrypted-inputs}).
+
+  \item[$\BadSample$.] On each public sampling call made by the simulated
+    ledger or an honest step, let $p$ be the returned value for description
+    $d$. Call the private source $\SimSample(d)$ and halt if its answer
+    differs from $p$. This applies to $\Coin.\Prepare$
+    (Figure~\ref{fig:shared-coins}), including its call in $\Reserve(s)$,
+    and to the round sample in Figure~\ref{fig:protocol-schedule},
+    $\PublicData$, item~1, $\CoinPhase(s)$.
+
+  \item[$\BadRelease$.] In $\Reserve(s)$, the private nonce recovery
+    must yield a $\lambda$-bit $Q_s$. At sample preparation
+    (Figure~\ref{fig:simulated-source}, item~3), the designated tuple must
+    admit the encoding of Figure~\ref{fig:distribution-circuit}. Halt on either failure.
+    In each execution of
+    $\PublicData$, item~1 of Figure~\ref{fig:protocol-schedule}, compare
+    each public nonce recovery in $\CoinPhase(s)$ with the reserved $Q_s$.
+    In $\LabelPhase(s)$ compare the recovered encoding and its evaluated
+    output with $X_s$ and $(c_s,z_s,\ypub_s)$ fixed at input closure
+    (Figure~\ref{fig:simulated-schedule-events}). A missing or unequal
+    result in any such comparison is $\BadRelease$, as is a failure to parse
+    $X_s$ when $\Sharing_0.\Open$ prepares its shares at input closure.
+\end{description}
+
+We compare executions up to the first bad event and bound its probability
+in the hybrids. Table~\ref{tab:bad-events} gives the experiment in which
+each bound is proved. To carry a bound across a switch, the reduction
+can return the bit indicating that this event occurred first. This uses
+only observations available in its two challenge games;
+Section~\ref{sec:hybrid-experiments} identifies them.
 
 \subsection{Histories on corruption}
 \label{sec:retained-histories}
