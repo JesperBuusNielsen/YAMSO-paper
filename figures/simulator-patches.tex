@@ -20,17 +20,18 @@
   \begin{minipage}[c]{.525\linewidth}\raggedleft
     $\pk$, ledger $L$, oracle reply $\Sampling_0.\QueryRO(q)$\\
     Exposed keys, tapes, inputs and histories\\
-    Relayed inputs and queued $(\pid,v)$ for corrupt pids
+    Relayed inputs and $(\pid,v)$ for a queued delivery to a corrupt pid
   \end{minipage}
   \end{minipage}};
 \node[entity,anchor=north] (sim) at (top.south) {%
   \begin{minipage}{.93\linewidth}\small
-  \textbf{Simulator $\mathcal S$}\quad Runs $\FLedger[\Pi]$ with the following replacement hooks.
+  \textbf{Simulator $\mathcal S$}\quad Each row groups procedures that replace
+protocol operations (a \emph{hook}). $\mathcal S$ runs $\FLedger[\Pi]$ with version~0 of each.
   \par\medskip
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{.195\linewidth}@{\hspace{.017\linewidth}}%
       >{\raggedright\arraybackslash}p{.374\linewidth}@{\hspace{.017\linewidth}}%
       >{\raggedright\arraybackslash}p{.397\linewidth}@{}}
-    \textbf{Hook} & \textbf{Version 0} (simulator) & \textbf{Version 1} \\[3pt]\hline
+    \textbf{Hook} & \textbf{Version 0} (simulator) & \textbf{Version 1} (proof) \\[3pt]\hline
     \noalign{\vskip 4pt}
     \LedgerHook{sampling}{\Sampling} &
       Simulate $U$ and the oracle replies. Reserve each round description. &
