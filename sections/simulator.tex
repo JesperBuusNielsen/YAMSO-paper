@@ -10,12 +10,13 @@ these events.  To prepare the garbling it needs only the topology of the
 round circuit $C_s$ of Figure~\ref{fig:round-circuit}.  At input closure,
 $\FMPC$ gives it enough information to fix what everyone will see on
 evaluation, just before the label committees start speaking.
+\Ivan{could not parse this paragraph - are you saying it's fine because we use adaptive garbling?}
 
 \paragraph{Preparing the public sample.}
 The simulator runs the ledger in Figure~\ref{fig:model-simulation},
 using the pids supplied by ideal registration for application parties.
 It runs the universal sampler's $\SimSetup$ and $\SimRO$ with a source
-that remembers its answer to each exact description.  At allocation,
+that remembers its answer to each exact description.  At allocation \Ivan{what is an allocation?},
 the simulator can recover $Q_s$ from the coin packets with the keys
 it holds for the nonce committee.  Before any honest member releases
 its key, it reserves $\SampleCircuit_s$, now fixed by $Q_s$ and the
@@ -25,21 +26,22 @@ first source call for the reserved description, it prepares
    (\GC_s,\tau_s)\sample\SimGarble(1^\lambda,\Topo(C_s)).
 \]
 For each label committee it chooses uniform shares for the initially
-corrupt members and encrypts them.  Each honest member's packet is
-the ciphertext reserved with its delivery key by receiver NCE.  The
+corrupt members and encrypts them \Ivan{will this work? don't you need to sample from whatever distribution the corrupt guys will see? - which is not necessarily uniform}.  Each honest member's packet is
+the ciphertext reserved with its delivery key constructed for receiver NCE.  The
 bundle also contains a delivery packet for each output pad and a fresh full-NCE public key for each input provider.
 For each provider it keeps the corresponding reserved ciphertext.
 
 \paragraph{Committing the inputs.}
-The ideal task reports the index of each honest provider's selected
-input at the start of the input phase.  If there is an entry, the
-simulator knows its public component from the input notice.  It signs
-that component together with the reserved ciphertext for this round
-and provider.  The posting commits the selected input in $\FMPC$.  If corruption follows, $\FMPC$
+For each honest input provider in a given round, the ideal task reports the public component of the input. The simulator signs
+that component together with the ciphertext it reserved earlier or this round
+and provider.  The resulting posting commits the selected input in $\FMPC$.  If corruption follows, $\FMPC$
 reveals the secret component and the simulator explains the posted
-ciphertext with a sender tape for that value.  If corruption comes
+ciphertext as one that contains that value.  If corruption comes
 first, the same full-NCE simulator gives a receiver explanation for
-a dummy message.  The simulator keeps the resulting decryption key,
+a dummy message. \Ivan{why the dummy value? if the provider is corrupted before it sent any input, the adversary cooked up the ciphertext, we can just decrypt it and submit the result to 
+$\FMPC$?}
+
+Regardless of whether the provider is honest or not, the simulator keeps the resulting decryption key,
 interprets the first valid signed record as $C_s$ would, and submits
 the corresponding input pair to $\FMPC$.  The signature binds the public component to the ciphertext.  The
 first valid record remains binding even if its signer is corrupted
