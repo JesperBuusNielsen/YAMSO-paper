@@ -4,13 +4,18 @@
 \subsection{The ledger}
 \label{sec:overview-ledger}
 
-The ledger $\FLedger[\Pi]$ records setup, registrations, clock ticks, and
-messages in one public list $L$.  A YASO protocol $\Pi$ specifies key
-generation, the speaking schedule, and the parties' local algorithms.
-Registration generates a public key $\pk$, used as the party identifier,
-and retains its secret state inside the ledger.  This is UC bookkeeping
-for protected local computation; it avoids returning the secret key as
-an intermediate output.  Section~\ref{sec:yaso-syntax} gives the protocol
+The ledger $\FLedger[\Pi]$ is the auxiliary functionality we assume in order to run our protocol. It records setup data, registrations, clock ticks, and messages in one public list $L$.  It is parametrized by a YASO protocol $\Pi$. 
+It specifies key generation algorithm, the speaking schedule, and the parties' local algorithms.
+
+During protocol execution, these algorithms are run 
+internally by $\FLedger$, 
+so in particular $\FLedger$ runs the code of the honest parties on their behalf, while providing the environment/adversary with the interface and data it would see in a real-life attack on the protocol. Therefore we
+have no explicit parties executing the protocol. This may seem strange but it is only a UC book-keeping trick. It avoids having a set-up functionality that  
+outputs secret keys to honest parties. 
+\Ivan{Not sure how to argue convincingly that this is the right choice, seems you could have explicit parties if you wanted.}
+Thus, registration of a party generates a public key $\pk$, used as the party identifier, and retains its secret state inside the ledger.  
+
+ Section~\ref{sec:yaso-syntax} gives the protocol
 syntax, and Figure~\ref{fig:yaso-ledger} defines its execution.
 
 There are two classes of parties.  Computation parties provide the
@@ -50,20 +55,24 @@ preceding public inputs and outputs:
 where $\xpub_t$ lists the accepted public input components in provider
 order.  The circuit's public layout assigns a secret input string of
 specified length to each provider and one private output bit to each recipient.
+\Ivan{Why only one private output bit?}
+
 These application parties are the participants of the ideal task;
 computation committees belong to its implementation.  Write
 $\boldsymbol{\pid}_s=(\boldsymbol{\pid}^{\mathsf{in}}_s,
 \boldsymbol{\pid}^{\mathsf{out}}_s)$ for the ordered input-provider and
-output-recipient lists.  The circuit notification is
+output-recipient lists.  In each round, $\FMPC$ outputs a circuit notification:
 $(s,F_s,\boldsymbol{\pid}_s)$; a provider identifies its input index by
 its position in $\boldsymbol{\pid}^{\mathsf{in}}_s$.
-The application call $\Input((s,a,x))$ specifies the I/O round, provider
+It then issues an application call $\Input((s,a,x))$ specifying the I/O round, provider
 index, and pair $x=(\xsec,\xpub)$.
+\Ivan{This seems to be phrased as if only one party can give input to each circuit - that's not what we mean?}
+\Ivan{$\FMPC$ outputs a public key pk in each round - why?}
 
 Secret inputs and recipient outputs remain private, while participation
 and public input components are visible.  Missing submissions have an
 all-zero secret component of the prescribed length and an empty public
-component.  The input commitment must match the protocol: an honest posting
+component.  The input commitment must match the protocol: \Ivan{What is meant here? we have no commitments in the ideal process?} an honest posting
 fixes its contribution, whereas corruption before posting permits the
 provider to change or omit it.  Corruption reveals the affected party's
 retained inputs and already-determined outputs, including outputs pending
@@ -75,7 +84,7 @@ At a corrupted pid's turn it sends $(\Deliver,r,\pid,v)$ to the adversary.
 Section~\ref{sec:ideal-mpc} defines the reactive task and its
 registration, announcement, input, and output interfaces.  The adversary
 chooses when to proceed; the clock then fixes the input deadline and
-output-delivery time.
+output-delivery time. \Ivan{I think we need more details on the interface $\FMPC$ exposes to the adversary/environment, otherwise the last paragraph is very hard to read}.
 
 Figure~\ref{fig:model-simulation} compares the ledger execution with its
 ideal simulation.  On the left, the protocol algorithms provide setup
@@ -108,17 +117,17 @@ In either execution, $\mathcal Z$ drives time and the simulator must follow it.}
 \subsection{The construction}
 \label{sec:overview-construction}
 
-Each I/O round uses an independently sampled garbling.  To carry private
-state from round $s$ to round $s+1$, we prepare the successor before
+Each I/O round uses an independently sampled garbled circuit, produced by a universal sampler. Recall that this is a primitive allowing all parties to locally produce the same sample from a distribution while the coins used for the sapling remain hidden.  To carry private
+state from round $s$ to round $s+1$, we prepare the successor circuit  before
 evaluating the current circuit.  The successor's sample publishes a
 state-reception key $\statepk_{s+1}$ and embeds the matching decryption
 key in its garbling.  Round $s$ takes this public key as an input and
-encrypts its outgoing state $\sigma_s$ under it.  The public history
-through round $s-1$ already determines $F_{s+1}$.  This one round of
+encrypts its outgoing state $\sigma_s$ under it, resulting in ciphertext $c_s$.  We assume that the public history
+through round $s-1$ already determines $F_{s+1}$, the function to compute in the next round.  This one round of
 lookahead lets us prepare the successor before $\sigma_s$ exists.
-Let $c_s$ denote the encrypted state, $\InputRecords_s$ the providers'
+Let $\InputRecords_s$ denote the providers'
 ciphertext records, and $\boldsymbol r_s$ the vector of output pads.
-The plaintext circuit of Figure~\ref{fig:round-circuit} computes
+The plaintext circuit $C_s$ (of Figure~\ref{fig:round-circuit}) computes
 \[
  C_s(c_{s-1},\InputRecords_s,\statepk_{s+1})
    = (c_s,\;\ysec_s\oplus\boldsymbol r_s,\;\ypub_s).
@@ -127,46 +136,45 @@ The plaintext circuit of Figure~\ref{fig:round-circuit} computes
 \paragraph{Preparing a round.}
 Everyone evaluates $\Sample^H(U,\SampleCircuit_s)$ with the public
 sampler parameters $U$.  The resulting bundle $\GarbledRound_s$ gives
-everyone the same garbling, public keys, and encrypted packets for the
-participants while keeping the garbler's coins hidden.  The sampling description fixes $F_s$, the assigned
-parties, and the registered encryption keys for their packets (their
-\emph{delivery keys}).  In the sampler's ideal experiment, substituting
-a delivery key changes which description's random tape is used.  These
-tapes are independent across distinct descriptions.  A fresh committee releases
-the nonce $Q_s$ only after the other fields are fixed, keeping the
-exact description unpredictable to the adversary until release.
+everyone the same garbled circuit, set of public keys, and encrypted packets for the
+participants while keeping the garbler's coins hidden (see the following paragraph for details on the public keys and encrypted packets).  The input $\SampleCircuit_s$ to the sampler fixes $F_s$ (the function to compute), the parties assigned to help compute it, the registered encryption keys for their packets (their
+\emph{delivery keys}), and a nonce $Q_s$.  The sampler is designed such that
+any change to the input will change the random coins used for the sampling. These coins are independent across distinct inputs.  
+
+The nonce $Q_s$ is released by a fresh committee only after the other fields are fixed, keeping the
+exact sampler input unpredictable to the adversary until release.
 Figures~\ref{fig:shared-coins} and~\ref{fig:distribution-circuit}
 give the coin and the sampling circuit.
 
 \paragraph{Selecting the input.}
-The sample supplies a fresh public input-encryption key for each provider.
+The sampler supplies a fresh public input-encryption key for each (input)provider.
 The provider encrypts its secret input under that key and signs the
 ciphertext together with its public input for this round and sample.
-The first valid record before the deadline fixes both.  The public
-component enters the history for $G$ directly.
+The first valid record appearing before the deadline fixes both.  
+%The public component enters the history used by $G$ directly.
 Figure~\ref{fig:signed-encrypted-inputs} gives the selection and default rules.
 
 At the deadline all three inputs to $C_s$ are public.  Consider one
-wire $w$ whose ciphertext bit is $1$.  The sampler has shared
+wire $w$ where the corresponding public input bit is $b$.  The sampler has shared
 $L_{w,0}$ and $L_{w,1}$ among two disjoint committees and encrypted
 each share under its member's delivery key.  Honest members of the
-$1$-committee now post their decryption keys.  Anyone can recover
-their shares and reconstruct $L_{w,1}$.  Honest members of the
-$0$-committee stay silent and are never reassigned.  Even after every
+$b$-committee now post their decryption keys.  Anyone can recover
+their shares and reconstruct $L_{w,b}$.  Honest members of the
+$1-b$-committee stay silent and are never reassigned.  Even after every
 speaker is corrupted, only the initially corrupt members of that
 committee can expose their shares.  With overwhelming probability these
-are too few to recover $L_{w,0}$.  Applying this rule to every input
+are too few to recover $L_{w,1-b}$.  Applying this rule to every input
 wire releases one encoding of the ledger-determined input
 (Figure~\ref{fig:garbled-input-release}).
 
 \paragraph{Evaluating and continuing.}
 Everyone evaluates the garbling on that encoding.  Inside the circuit,
 decryption recovers the incoming state and the providers' secret inputs
-for $F_s$.  The successor takes $c_s$ as its first input.
-Each private recipient unmasks its bit using
+for $F_s$.  The output contains the ecnrypted secret state $c_s$ which the successor takes as its first input.
+Each recipient of private output unmasks its bit using
 the pad encrypted to it in the sample, without speaking.  The common
 output $\ypub_s$ joins the public inputs in the history for choosing
-later circuits.  Each round uses the same parameters $U$, so setup
+later circuits.  Each round uses the same public parameters, so setup
 need not fix the number of rounds.
 Figures~\ref{fig:protocol-schedule} and~\ref{fig:protocol-steps} give
 the schedule and party algorithms.
