@@ -12,8 +12,8 @@ internally by $\FLedger$,
 so in particular $\FLedger$ runs the code of the honest parties on their behalf, while providing the environment/adversary with the interface and data it would see in a real-life attack on the protocol. Therefore we
 have no explicit parties executing the protocol. This may seem strange but it is only a UC book-keeping trick. It avoids having a set-up functionality that  
 outputs secret keys to honest parties. 
-\Ivan{Not sure how to argue convincingly that this is the right choice, seems you could have explicit parties if you wanted.}
 Thus, registration of a party generates a public key $\pk$, used as the party identifier, and retains its secret state inside the ledger.  
+\Ivan{The above two paragraphs need to be rewritten to reflect that we will have expliocit parties.}
 
  Section~\ref{sec:yaso-syntax} gives the protocol
 syntax, and Figure~\ref{fig:yaso-ledger} defines its execution.
@@ -54,38 +54,41 @@ preceding public inputs and outputs:
 \]
 where $\xpub_t$ lists the accepted public input components in provider
 order.  The circuit's public layout assigns a secret input string of
-specified length to each provider and one private output bit to each recipient.
-\Ivan{Why only one private output bit?}
+specified length to each provider and a string of private output bits to each recipient.
+
 
 These application parties are the participants of the ideal task;
 computation committees belong to its implementation.  Write
 $\boldsymbol{\pid}_s=(\boldsymbol{\pid}^{\mathsf{in}}_s,
 \boldsymbol{\pid}^{\mathsf{out}}_s)$ for the ordered input-provider and
 output-recipient lists.  In each round, $\FMPC$ outputs a circuit notification:
-$(s,F_s,\boldsymbol{\pid}_s)$; a provider identifies its input index by
+$v= (s,F_s,\boldsymbol{\pid}_s)$; each provider who gives input in this round identifies its input index by
 its position in $\boldsymbol{\pid}^{\mathsf{in}}_s$.
 It then issues an application call $\Input((s,a,x))$ specifying the I/O round, provider
 index, and pair $x=(\xsec,\xpub)$.
-\Ivan{This seems to be phrased as if only one party can give input to each circuit - that's not what we mean?}
-\Ivan{$\FMPC$ outputs a public key pk in each round - why?}
+\Ivan{$\FMPC$ also  outputs public keys $pk$ in each round - this may need to change when we have explicit parties.}
 
 Secret inputs and recipient outputs remain private, while participation
 and public input components are visible.  Missing submissions have an
 all-zero secret component of the prescribed length and an empty public
-component.  The input commitment must match the protocol: \Ivan{What is meant here? we have no commitments in the ideal process?} an honest posting
+component.  
+
+When an honest party posts its input, that
 fixes its contribution, whereas corruption before posting permits the
-provider to change or omit it.  Corruption reveals the affected party's
+provider to change or omit it.  Corruption also reveals the affected party's
 retained inputs and already-determined outputs, including outputs pending
-delivery.  The functionality determines outputs when inputs close.
-At the designated tick it delivers each due bit or circuit notification
+delivery.  The functionality determines outputs when inputs are fixed.
+
+At the designated clock tick it delivers each due output bits or circuit notification
 $v$ in registration order.  It sends $v$ directly to an honest pid.
 At a corrupted pid's turn it sends $(\Deliver,r,\pid,v)$ to the adversary.
 
 Section~\ref{sec:ideal-mpc} defines the reactive task and its
 registration, announcement, input, and output interfaces.  The adversary
 chooses when to proceed; the clock then fixes the input deadline and
-output-delivery time. \Ivan{I think we need more details on the interface $\FMPC$ exposes to the adversary/environment, otherwise the last paragraph is very hard to read}.
+output-delivery time.
 
+\Ivan{The following paragraph need to be rewritten, once we have explicit parties. It will then no longer be the case that the ledger and simulator offer the same interface. Instead, in the real execution $Z$ will talk to ledger and parties, in ideal execution it will talk to the simulator only.}
 Figure~\ref{fig:model-simulation} compares the ledger execution with its
 ideal simulation.  On the left, the protocol algorithms provide setup
 ($\CRS$), key generation ($\Gen$), scheduling ($\Schedule$), and local
