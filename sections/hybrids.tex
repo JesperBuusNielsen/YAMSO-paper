@@ -50,15 +50,19 @@ the genuine encoding of $\InputBits_s$.  The reduction needs just this
 one encoding to complete the selected sharings at closure.
 
 \paragraph{Restore the deliveries and public sampling ($H_4$--$H_8$).}
-Once all garblings are genuine, the reduction can generate both labels
-for every wire.  It now prepares both sharings.  Conditional on the initially corrupt
-shares, the selected sharing has exactly the same law as when completed
-at release.  Honest members of the other committee stay silent.  Every delivery plaintext is now available
+Once all garblings are genuine, the reduction knows both labels for
+every wire at preparation. It can now share them honestly. The sharing
+game gives exactly the same joint distribution of the corrupt members'
+shares seen at preparation and the selected committee's shares opened at
+closure (Definition~\ref{def:sharing-simulation}).  Every delivery plaintext is now available
 when its packet is prepared.  Receiver NCE restores the genuine
 delivery ciphertexts and key-generation tapes, including the tapes
 of members corrupted immediately after speaking.
 
-At $H_6$ the source generates honest samples.  Robust reconstruction gives the selected encoding.  Correct evaluation
+At $H_6$ the source generates honest samples.  With at most $t$ faulty
+members per committee, robust reconstruction recovers the nonce and the
+selected encoding except with negligible probability
+(Definition~\ref{def:sharing-robustness}).  Correct evaluation
 and pad decryption then give the ideal task's public and private outputs.
 Here the proof bounds the probability of each first bad event. At reservation an
 early query for $\SampleCircuit_s$ must have guessed its nonce.

@@ -24,7 +24,7 @@ $H_1$ & $\InputEncryption_0\to\InputEncryption_1$ & Full NCE with tape exposure 
 $H_2$ & $\StateCiphertext_0\to\StateCiphertext_1$ & State-encryption IND-CPA \\
 $H_3$ & $\OutputPads_0\to\OutputPads_1$;\newline $\StateCiphertext_1\to\StateCiphertext_2$.\newline Start testing $\BadDecryption$. & Deferred decisions and correctness \\
 $H_4$ & $\Garbling_0\to\Garbling_1$ & Adaptive garbling privacy \\
-$H_5$ & $\Sharing_0\to\Sharing_1$ & Perfect sharing privacy and completion \\
+$H_5$ & $\Sharing_0\to\Sharing_1$ & Perfect simulation of shares \\
 $H_6$ & $\Deliveries_0\to\Deliveries_1$ & Receiver NCE with tape exposure \\
 $H_7$ & Remove the bad-event stops and ideal bookkeeping & Correctness; universal sampling \\
 $H_8$ & $\Sampling_0\to\Sampling_1$ & Adaptive universal sampling
@@ -188,15 +188,12 @@ between hooks invoke the versions selected by the current experiment.
  with the evaluated circuit.
 
 \item[$H_5$: $\Sharing_1$.]
- In $\Prepare(s)$, retain the original uniform shares at initially
- corrupt positions.  Extract both labels and the common material from
- the projective encoding key $e_s$.  For every $(w,b)$ independently
- complete a full sharing to
- $\langle\GarbleAux_s,L_{s,w,b}\rangle$, conditioned on those shares.
- Cache both vectors and pass every member's actual encoded share to
- $\Deliveries.\Packet$, replacing the $\bot$ arguments for honest
- members.  $\Open$ uses the cached selected vector and binds its honest
- members' deliveries without completing the sharing again.
+ In $\Prepare(s)$, extract both labels for each wire and the common
+ material from the projective encoding key $e_s$. Independently for each
+ $(w,b)$, sample and cache
+ $V_{w,b}\sample\Share(\langle\GarbleAux_s,L_{s,w,b}\rangle)$.
+ Pass every member's encoded share to $\Deliveries.\Packet$.
+ $\Open$ uses the selected vector to bind its honest members' deliveries.
 
 \item[$H_6$: $\Deliveries_1$.]
  $\Register(\Class,\beta)$ uses $\Gen(1^\lambda,\crs,\Class)$
@@ -306,8 +303,8 @@ Assume adaptive garbling privacy
 
 \begin{lemma}[Preparing the committee sharings]
 \label{lem:restore-sharings}
-Under perfect sharing privacy and the conditional completion property
-of Lemma~\ref{lem:sharing-completion}, for every PPT $\mathcal Z$,
+Under perfect simulation of shares (Definition~\ref{def:sharing-simulation}),
+for every PPT $\mathcal Z$,
 \[
  p_4^{\mathcal Z}(\lambda)=p_5^{\mathcal Z}(\lambda).
 \]
@@ -352,7 +349,8 @@ Assume adaptive universal-sampler security.  For every PPT $\mathcal Z$,
 \label{lem:simulation-guards}
 Assume the primitive properties used in
 Lemmas~\ref{lem:restore-input-encryption}--\ref{lem:restore-deliveries},
-adaptive universal-sampler security, one-time signature security, and
+adaptive universal-sampler security, one-time signature security,
+robust reconstruction (Definition~\ref{def:sharing-robustness}), and
 correctness of the primitives, including
 Equation~\eqref{eq:garbling-correctness}.
 Choose the committee parameters so that the probability of an
@@ -365,10 +363,10 @@ is negligible.  Then, for every PPT $\mathcal Z$,
 \end{lemma}
 
 \begin{proof}[Theorem~\ref{thm:yaso-mpc}]
-Since $n=3t+1$, Shamir reconstruction tolerates $t$ faulty members.
 For each fixed block of $n$ successive
 computation registrations, the number of initial corruptions is
-binomial with parameters $(n,p)$. Since $p<1/3$ is fixed, the probability
+binomial with parameters $(n,p)$. Since $n=2t+1$, $t=\lambda$, and
+$p<1/2$ is fixed, the probability
 of more than $t$ corruptions is $e^{-\Omega(\lambda)}$. A union bound
 over the polynomially many candidate blocks in a PPT execution gives
 the threshold bound of Lemma~\ref{lem:simulation-guards} for the
@@ -563,8 +561,8 @@ adaptive garbling game.
       X_s\gets\EncodeInput(\InputBits_s).
  \end{array}
 \]
-At preparation $\Sharing_0$ needs only independent corrupt shares and
-reserved ciphertexts. At closure $\Sharing_0.\Open$ gets the labels for
+At preparation $\Sharing_0$ obtains the corrupt members' shares from
+$\SimShare(I)$ using only their index set $I$ and the public parameters. At closure $\Sharing_0.\Open$ gets the labels for
 the publicly selected committees from $X_s$. Thus the reduction can run the label committees and
 answer their corruptions without the encoding key $e_s$. The public
 evaluation check uses $\GC_s$, $X_s$, and the retained result.
@@ -627,34 +625,29 @@ score, including $q_3(\BadDecryption)$ versus $q_4(\BadDecryption)$.
 \subsection{Committee sharings}
 \label{sec:sharing-hybrid-proof}
 \begin{proof}[Lemma~\ref{lem:restore-sharings}]
-Give $H_4$ and $H_5$ the same encoding key $e_s$ and the same initially corrupt shares $u_I$ of
-each committee $(w,b)$, with $I=I_{s,w,b}$. Reservation has checked
-$|I|\leq t$. Write $M_{w,b}=\langle\GarbleAux_s,L_{s,w,b}\rangle$.
-The change in $\Sharing$ is when it completes the sharing.
+Switch one committee $(w,b)$ at a time. At $\Prepare(s)$ the reduction
+holds the genuine encoding key $e_s$. It obtains the target secret
+$M=\langle\GarbleAux_s,L_{s,w,b}\rangle$ from $e_s$ and the corrupt
+index set $I$ from the reservation, which has checked $|I|\le t$.
+Use the game of Definition~\ref{def:sharing-simulation}:
 \[
  \begin{array}{@{}ll@{}}
-  H_4:\ \Open,\ b=(\InputBits_s)_w &
-      V_{w,b}\sample\CompleteShares(I,u_I,M_{w,b})\\
-  H_5:\ \Prepare,\ b\in\bits &
-      V_{w,b}\sample\CompleteShares(I,u_I,M_{w,b}).
+   \Prepare(s) & u_I\gets\ShareSecret(I,M),\\
+   \Open(s,x,X_s),\quad x_w=b & v_{[n]\setminus I}\gets\Open().
  \end{array}
 \]
-By Proposition~\ref{prop:shamir-sharing}, $u_I$ is uniform for every
-$M_{w,b}$. Lemma~\ref{lem:sharing-completion} gives the exact
-conditional law of $V_{w,b}$ given $u_I$. Before selection, corrupt
-members receive encryptions of $u_I$. Each initially honest member is
-fresh and silent, so $\Deliveries_0.\Packet$ returns its reserved
-ciphertext for either argument, $\bot$ or its share. Hence even
-conditional on the transcript that selects the committees, their
-unused completions retain this law given $e_s$ and the corrupt shares.
+At preparation, encrypt the returned shares for the corrupt members.
+For each honest member, $\Deliveries_0.\Packet$ returns its reserved
+ciphertext independently of the plaintext argument. The reduction can
+therefore wait until selection to obtain the honest shares and bind
+those ciphertexts. If the committee is selected, projectivity gives
+exactly $M$ in $X_s$. Otherwise the game ends without an opening.
 
-Projectivity gives the same selected $M_{w,b}$ in $X_s=\Encode(e_s,\InputBits_s)$.
-Use the vector sampled at $\Prepare$ in $H_5$ for the selected sharing
-at $\Open$ in $H_4$, and use the same coins for $\Deliveries_0.\Bind$. Unselected honest members remain
-silent. Given $e_s$, the completion coins are independent across
-committees, including those sharing the same $\GarbleAux_s$. This
-couples all disclosures and first events, so $p_4^{\mathcal Z}=p_5^{\mathcal Z}$
-and $q_4(E)=q_5(E)$ for every event $E$.
+The simulated replies implement $\Sharing_0$ and the genuine replies
+implement $\Sharing_1$. All other committees use independent coins.
+The two reply distributions are identical for either terminal score,
+giving $p_4^{\mathcal Z}=p_5^{\mathcal Z}$ and $q_4(E)=q_5(E)$
+for every first event $E$.
 \end{proof}
 
 \subsection{Delivery keys and ciphertexts}
@@ -679,9 +672,11 @@ Reuse $D_P$ and the receiver key and tape whenever set.  If the target registrat
 makes no further challenger calls for it and continues running $\mathcal Z$.
 After a binding-first call, produce any later packet by public encryption.
 
-When the packet comes first, $\Sharing_1$ or $\OutputPads_1$ already
-knows its plaintext $m$.  Allocation assigns each pid once, so any later
-binding opens that same share or pad.  When binding comes first, the hook
+When the packet comes first, $\Sharing_1$ has already completed the full
+share vector, or $\OutputPads_1$ has drawn the pad. The reduction gives
+the challenger the corresponding encoded plaintext $m$. Allocation
+assigns each pid once, so any later binding opens that same share or pad.
+When binding comes first, the hook
 binds the unused reservation to zero.  Thus each path uses at most one challenge ciphertext and opens only
 the receiver's state. For a nonce member, $\Reserve$ binds the key
 before private recovery. For a selected label member, $\Open$ binds it
@@ -753,27 +748,22 @@ bounds the difference in output probabilities between $H_7^+$ and $H_8^+$.
 
 \begin{proof}[Lemma~\ref{lem:simulation-guards}]
 Couple $H_6$ and $H_7^+$ on the environment, clock, registry and oracle
-simulation.  In $H_6$ the keys, pads, garblings, and encryptions are
-genuine.  Lemma~\ref{lem:sharing-completion} gives each completed
-sharing its honest polynomial distribution.  Couple those polynomials
-and the other sampled values with the corresponding draws in
-$d(\omega)$, independently for each new description, and reuse its
-cached value thereafter. This also proves the equivalence of the two
-$H_6$ source implementations above. Drawing the corrupt shares first
-and completing them gives the joint law of an ordinary sharing and its
-restriction to those positions. The input decryption tapes and the coins
-for encrypting pads are independent of the key-generation and garbling
-coins, so their order of sampling preserves the joint law. The source in $H_7^+$ returns the same tuple. The sampler adversary
-reproducing $H_7^+$ sees the public evaluation. The ideal sampler
-challenger checks that evaluation against its private source. We use this
-check below to bound $\BadSample$.
+simulation. In $H_6$ the keys, pads, garblings and encryptions are genuine.
+At preparation $\Sharing_1$ runs $\Share$ on each label and its common
+encoding material, and $\Deliveries_1$ encrypts the resulting shares.
+These are exactly the calls in Figure~\ref{fig:distribution-circuit}.
+A source miss can therefore run $d(\omega)$ directly and retain its
+intermediate values. Couple the resulting samples by exact description with the
+private source of $H_7^+$, reusing the cached value at every lookup.
 
 \paragraph{Committee composition and forgery.}
 Figure~\ref{fig:role-allocation}, item~3, takes aligned blocks of $n$
 successive computation registrations. At $H_6$ key generation and
 duplicate rejection are independent of the computation corruption flag.
-The Bernoulli tail bound therefore applies to each block of accepted
-registrations. Sum over candidate blocks to cover every choice of role
+For $n=2t+1$ and fixed $p<1/2$, the probability that a given block of
+accepted registrations has more than $t$ initially corrupt members is
+$\exp(-\Omega_p(n))$ by the Bernoulli tail bound. Sum over candidate
+blocks to cover every choice of role
 made from previous outputs.  For authentication, guess the signing-key
 generation attempt of the first offending record. At that attempt use
 the challenger of Definition~\ref{def:one-time-signatures}.
@@ -793,6 +783,26 @@ named in the context is still honest, and the accepted message has
 never been submitted to $\SignMessage$ for that provider. Guessing among the registration
 attempts costs a polynomial factor. This bounds $q_6(\BadForgery)$;
 the block bound above gives $q_6(\BadCommittee)\leq\negl(\lambda)$.
+
+\paragraph{Robust reconstruction in $H_6$.}
+Guess a source cache miss and a sharing in it. For a coin description,
+sample its nonce $q$ and submit $M=\iota(q)$ to the game of
+Definition~\ref{def:sharing-robustness}. Count the first lookup even
+when it precedes allocation. For a reserved round description, generate
+$e_s$ and submit the selected $M=\langle\GarbleAux_s,L_{s,w,b}\rangle$.
+Use the challenger's entire vector $V$ as the return value of $\Share(M)$
+in that source execution. Encrypt its entries and cache the result as usual.
+All later calls use these shares or their ciphertexts.
+
+The reduction runs $H_6$ and inspects the actual input $\widehat V$ to
+each $\Reconstruct$ for that sharing, at private nonce recovery, public
+nonce release or label release, including later recomputations. If
+$\widehat V$ differs from $V$ in at most $t$ positions and reconstructs
+to a value other than $M$, submit $\widehat V$ to win the game. Guessing
+the first failing sharing costs a polynomial factor. Up to the first
+sampling mismatch, on committees within threshold and with correct
+honest decryptions, only the initially corrupt positions can differ.
+This also bounds a private recovery that yields a well-formed but wrong nonce.
 
 \paragraph{Early sample queries.}
 Fix an aligned block of $n$ computation registrations and stop when it
@@ -829,7 +839,9 @@ In the stopped experiment change the recovery and then the packets.
 \item In $\Reserve$, use the saved $q$ in place of the private recovery,
 keeping the public $\Coin.\Prepare$ call and its source comparison.
 Unless $\BadSample$ occurs, the genuine packets are those of the source.
-Correct honest decryption and robust reconstruction then give $q$.
+The preceding $H_6$ robustness bound and honest decryption correctness
+show that this replacement changes the stopped experiment with negligible
+probability.
 \item For each initially honest position $i$, switch its packet from an
 encryption of its encoded share $v_i$ to an encryption of zero.  Insert
 the IND-CPA public key at that member's registration and use
@@ -846,8 +858,9 @@ reduction may return $0$.  Choosing a candidate block and a target position unif
 a polynomial factor.
 \end{enumerate}
 After the switches all honest packets encrypt zero.  Fix the block's
-corruption flags.  If at most $t$ members are corrupt, their shares
-are jointly independent of $q$ by perfect sharing privacy.
+corruption flags. If at most $t$ members are corrupt, the joint law of
+their encoded shares is the first-stage law in
+Definition~\ref{def:sharing-simulation}, independent of $q$.
 The sample for this coin description exposes only the encrypted shares.
 Other descriptions have independent random tapes. Until reservation uses
 $q$, each query for a round description names at most one candidate
@@ -892,10 +905,11 @@ committed public components. The remaining events extend the coupling as follows
  unless a primitive correctness error already separated the executions.
  The sampler definition bounds the probability of $\Inconsistent$.
  \item[Release.]
- The private recovery and the public release of the nonce use the same
- packets. Correct honest decryptions at $n-t$ positions suffice for both
- reconstructions to give the source nonce. The selected label committees
- likewise recover $X_s=\Encode(e_s,\InputBits_s)$. A genuine round
+ The private recovery and public release use the same nonce packets.
+ Apart from the reconstruction and decryption failures bounded in $H_6$,
+ both return the source nonce, and each selected label committee
+ recovers its source secret. Their common encoding material and selected
+ labels give $X_s=\Encode(e_s,\InputBits_s)$. A genuine round
  tuple has the format of Figure~\ref{fig:distribution-circuit}, and
  $X_s$ has the required label format by projectivity. By
  Equation~\eqref{eq:round-output-at-closure} and garbling correctness,
@@ -924,8 +938,9 @@ committed public components. The remaining events extend the coupling as follows
  just the outputs queued before corruption.
 \end{description}
 
-On a common prefix the sampler's inconsistency bound and the primitive
-correctness bounds thus give $q_6(\BadSample),q_6(\BadRelease)\leq\negl(\lambda)$.
+On a common prefix the sampler's inconsistency bound, computational
+robustness in $H_6$, and the primitive correctness bounds thus give
+$q_6(\BadSample),q_6(\BadRelease)\leq\negl(\lambda)$.
 All first-event probabilities at $H_6$ are now bounded. For each of the
 five events inherited from $H_0$, apply the first-event score in
 Lemmas~\ref{lem:restore-input-encryption}--\ref{lem:restore-deliveries}.
@@ -941,7 +956,8 @@ is their sum.
 Fix $\mathcal Z$ and write $p_i^+=\Pr[(H_i^+)^{\mathcal Z}(1^\lambda)=1]$
 for the executions with the additional private nonce recovery defined in
 Section~\ref{sec:sampler-hybrid-proof}. The coupling in
-Section~\ref{sec:guard-hybrid-proof} identifies the messages of $H_6$ and $H_7^+$ up to the first bad event or primitive
+Section~\ref{sec:guard-hybrid-proof} identifies the messages of $H_6$ and
+$H_7^+$ up to the first bad event, reconstruction failure, or primitive
 correctness error, including a failed private output decryption.
 The bounds there give $|p_6^{\mathcal Z}-p_7^+|\leq\negl(\lambda)$.
 

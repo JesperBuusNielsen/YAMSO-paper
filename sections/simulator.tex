@@ -30,8 +30,9 @@ When the reserved input is called for, the simulator constructs a simulated samp
 \[
    (\GC_s,\tau_s)\sample\SimGarble(1^\lambda,\Topo(C_s)).
 \]
-For each label committee it samples shares for the initially
-corrupt members and encrypts them, note that the distribution does not depend on the secret (which will only be determined later).  Each honest member's packet is
+For each label committee with initially corrupt set $I$, it runs
+$(u_I,\tau)\sample\SimShare(I)$ and encrypts those members' shares $u_I$.
+It retains $\tau$ for that committee.  Each honest member's packet is
 a ciphertext computed from its delivery key, which was constructed for receiver Non-Committing Encryption (NCE).  
 In the same way, the simulator also prepares a ciphertext for each output recipient (that in real life would contain a one-time pad for its private output). Finally, it constructs a
 fresh full-NCE public key for each input provider.
@@ -70,10 +71,11 @@ record supplies $\ysec_{s,j}$, fixing the pad $r_{s,j}=z_{s,j}\oplus
 Write $X_s=(\GarbleAux,\widehat L_1,\ldots,\widehat L_{m_s})$.
 The incoming state ciphertext, public input records, and successor
 public key determine which committee will speak for each wire $w$.
-In that committee the simulator completes the already exposed shares
-to a sharing of $\langle\GarbleAux,\widehat L_w\rangle$
-(Lemma~\ref{lem:sharing-completion}).  It explains each honest member's
-packet as its resulting share (by reveiver NCE) \emph{before} that member posts its key.
+For that committee the simulator calls
+$\SimOpenShare(\tau,\langle\GarbleAux,\widehat L_w\rangle)$
+to obtain the remaining shares (Definition~\ref{def:sharing-simulation}).
+Using receiver NCE, it explains each honest member's packet as its resulting
+share \emph{before} that member posts its key.
 Reconstruction therefore releases only one encoding $X_s$.  The other
 committee's honest members remain silent.  Figure~\ref{fig:simulated-schedule-events}
 gives the calls at input closure.  Section~\ref{sec:simulator-details}

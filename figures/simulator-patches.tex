@@ -49,7 +49,7 @@ protocol operations (a \emph{hook}). $\mathcal S$ runs $\FLedger[\Pi]$ with vers
       Simulate $\GC_s$ from $\Topo(C_s)$ and $X_s$ from $(c_s,z_s,\ypub_s)$. &
       Garble $C_s$ and encode $\InputBits_s$ with its encoding key.\\\noalign{\vskip 3pt}
     \LedgerHook{sharing}{\Sharing} &
-      Draw shares for corrupt members. Complete each selected label sharing at closure. &
+      Simulate the corrupt members' shares. Open the selected label sharings at closure. &
       Prepare both label sharings for each wire before the inputs arrive.\\\noalign{\vskip 3pt}
     \LedgerHook{deliveries}{\Deliveries} &
       Reserve a ciphertext with each simulated key. Explain the receiver tape for the required plaintext. &

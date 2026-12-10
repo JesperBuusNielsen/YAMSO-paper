@@ -257,14 +257,15 @@ started, these events are driven by the clock.
 \begin{theorem}[Ongoing MPC in the YASO model]
 \label{thm:yaso-mpc}
 Fix a reactive task rule $G$ with the public size bounds of
-Section~\ref{sec:reactive-task} and a constant $0\le p<1/3$.
+Section~\ref{sec:reactive-task} and a constant $0\le p<1/2$.
 Use an adaptive universal sampler in the random-oracle model, adaptively
 private projective garbling, full and receiver NCE with tape exposure,
-one-time signatures for the signed input records, robust Shamir sharing,
+one-time signatures for the signed input records, robust secret sharing
+with exact two-stage simulation as in Section~\ref{sec:secret-sharing},
 and IND-CPA state encryption, with the correctness and security properties
 of Section~\ref{sec:preliminaries}.
 
-With sharing threshold $t=\lambda$ and committee size $n=3\lambda+1$,
+With sharing threshold $t=\lambda$ and committee size $n=2\lambda+1$,
 the protocol $\Pi$ of
 Section~\ref{sec:construction}, executed by $\FLedger[\Pi]$ in the
 synchronous YASO model of Section~\ref{sec:ledger}, computationally
