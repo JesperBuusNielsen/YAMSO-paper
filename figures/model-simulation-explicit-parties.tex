@@ -1,0 +1,78 @@
+\definecolor{ink}{HTML}{223043}
+\definecolor{app}{HTML}{235E82}
+\definecolor{adv}{HTML}{73506D}
+\definecolor{resource}{HTML}{43596A}
+\definecolor{clockcol}{HTML}{687480}
+\tikzset{ent/.style={draw=ink!80,fill=white,line width=.65pt,rounded corners=2pt},
+  geom/.style={font=\sffamily\fontsize{10}{12}\selectfont,text=ink},
+  arr/.style={-{Latex[length=2mm,width=1.35mm]},line width=.73pt},
+  clk/.style={draw=clockcol,dash pattern=on 2.6pt off 2pt,line width=.55pt},
+  label/.style={inner sep=0pt,font=\fontsize{9.5}{11.5}\selectfont},
+  inlabel/.style={inner sep=0pt,align=left,font=\fontsize{9}{12.5}\selectfont,text=resource}}
+% A horizontal exchange. The first arrow runs from the environment, the second to it.
+\newcommand{\exchange}[5]{%
+  \draw[arr,#1] (1.45,#2) -- (8.58,#2) node[midway,above=2pt,label] {#4};
+  \draw[arr,#1] (8.58,#3) -- (1.45,#3) node[midway,above=2pt,label] {#5};}
+\newcommand{\appmessages}{%
+  \draw[arr,app] (8.58,3.18) -- (1.45,3.18) node[midway,above=2pt,label] {$\pk$ at application registration};
+  \draw[arr,app] (8.58,2.63) -- (1.45,2.63) node[midway,above=2pt,label] {$(s,F_s,\boldsymbol{\pid}_s)$ to each input provider};
+  \draw[arr,app] (1.45,2.08) -- (8.58,2.08) node[midway,above=2pt,label] {$\Input((s,a,x))$ at application pid $\pk$};
+  \draw[arr,app] (8.58,1.53) -- (1.45,1.53) node[midway,above=2pt,label] {$\ysec_{s,j}$ to output recipient $j$};}
+\newcommand{\registrymessages}{%
+  \exchange{adv}{10.06}{9.52}{$\Register(\Class)$}{$\pk$}
+  \exchange{adv}{8.98}{8.44}{$\Read$}{Live ledger $L$}}
+\newcommand{\corruptmessages}[2]{\exchange{adv}{#1}{#2}{Corrupt eligible $\pk$ \quad $\Post(m)$ via corrupt pid}{Local state on corruption}}
+\newcommand{\frameworld}[1]{%
+  \node[geom,anchor=west,font=\sffamily\bfseries\large] at (0,11.22) {#1};
+  \draw[ent,fill=ink!3] (0,.12) rectangle (1.45,10.60);
+  \node[geom,rotate=90,font=\sffamily\large] at (.725,5.36) {Environment $\mathcal Z$};
+  \draw[clk] (17.90,8.95) -- (19.15,8.95) -- (19.15,5.90);
+  \draw[clk] (17.90,1.90) -- (19.15,1.90) -- (19.15,5.12);
+  \draw[ent,draw=clockcol,fill=clockcol!5] (18.35,5.12) rectangle (19.95,5.90);
+  \node[geom] at (19.15,5.51) {$\FClock$};
+  \draw[clk] (.725,.12) -- (.725,-.20) -- (20.27,-.20) -- (20.27,5.51) -- (19.95,5.51);}
+\newcommand{\copies}{%
+  \begin{scope}[xshift=8.92cm,yshift=7.55cm]
+    \tikzset{copy/.style={ent,draw=adv,densely dashed,fill=white}}
+    \draw[copy] (0,2.01) rectangle (4.38,2.79);
+    \node[geom] at (2.19,2.40) {$\FLedger$};
+    \draw[copy] (0,0) rectangle (4.38,.78);
+    \node[geom] at (2.19,.39) {$\Pi$};
+    \draw[arr,resource] (.23,2.01) -- (.23,.78);
+    \node[inlabel,anchor=west] at (.38,1.395) {$(\pk,\sk)$\\$L_r$};
+    \draw[arr,resource] (2.42,.78) -- (2.42,2.01);
+    \node[inlabel,anchor=west] at (2.57,1.395) {$\Read$\\$\Post(m)$};
+  \end{scope}}
+\begin{tikzpicture}[x=1cm,y=1cm,geom]
+  \frameworld{Real execution}
+  \draw[ent,fill=resource!4] (8.58,7.30) rectangle (17.90,10.60);
+  \node[geom,font=\large] at (13.24,9.30) {$\FLedger$};
+  \node[geom] at (13.24,8.53) {Setup, registration, and the public record $L$};
+  \draw[ent,fill=app!4] (8.58,.12) rectangle (17.90,4.84);
+  \node[geom,font=\large] at (13.24,2.94) {$\Pi=(P_{\pk_1},\ldots,P_{\pk_\ell})$};
+  \node[geom] at (13.24,2.07) {Application and computation parties, $\pid_i=\pk_i$};
+  \registrymessages\corruptmessages{4.35}{3.81}\appmessages
+  \draw[arr,resource] (9.02,7.30) -- (9.02,4.84);
+  \node[inlabel,anchor=west] at (9.20,6.07) {$(\pk,\sk)$ privately to pid $\pk$\\$L_r$ on $\Read$};
+  \draw[arr,resource] (13.73,4.84) -- (13.73,7.30);
+  \node[inlabel,anchor=west] at (13.91,6.07) {$\Read$\\$\Post(m)$ from $\pid=\pk$};
+  \begin{scope}[yshift=-12.1cm]
+    \frameworld{Ideal execution}
+    \draw[ent,draw=adv,fill=adv!4] (8.58,7.30) rectangle (17.90,10.60);
+    \node[geom,text=adv,font=\sffamily\bfseries\normalsize] at (15.61,9.19) {Simulator $\mathcal S$};
+    \node[geom,text=adv,font=\sffamily\small] at (15.61,8.68) {Simulated parties and ledger};
+    \copies
+    \draw[ent,fill=app!4] (8.58,.12) rectangle (17.90,3.68);
+    \node[geom,font=\large] at (13.24,2.43) {$\FMPC[G,\PID]$};
+    \node[geom] at (13.24,1.56) {Application pids and private state $\sigma_s$};
+    \registrymessages\corruptmessages{7.90}{7.38}\appmessages
+    \draw[arr,resource] (8.86,7.30) -- (8.86,3.68);
+    \node[inlabel,anchor=west] at (9.04,5.49) {$\Register()$\\
+      $\Announce(s),\ \Proceed(s)$\\$\CommitInput(s,a)$\\$\CorruptInput(s,a,x)$\\Corrupt an application pid};
+    \draw[arr,resource] (13.48,3.68) -- (13.48,7.30);
+    \node[inlabel,anchor=west,font=\fontsize{8.8}{10.6}\selectfont] at (13.66,5.49) {$(\pid,\PIDaux)$ at registration\\
+      $(s,F_s,\boldsymbol{\pid}_s,\ReadyTick_s)$\\Input notice with $\xpub$ or $\bot$\\$(\SelectedInput,s,a,j)$\\
+      $(s,\xpub_s,\ypub_s)$\\Corrupt-pid inputs and outputs\\
+      $(\Deliver,r,\pid,v)$ for corrupt pids\\Application record on corruption};
+  \end{scope}
+\end{tikzpicture}

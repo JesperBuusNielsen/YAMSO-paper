@@ -60,7 +60,7 @@ The phase sequence starts with $\CoinPhase(1)$ and then repeats
           \item[$\OutputPhase(s)$.] No public calculation.
         \end{description}
       \item Set $k=|\Roles|+1$.  If all required public inputs and outputs exist,
-        compute $F_k=G\bigl(k,(\xpub_t,\ypub_t)_{1\le t\le k-2}\bigr)$ and replace
+        compute $F_k=G\bigl(k,(\xpub_i,\ypub_i)_{1\le i\le k-2}\bigr)$ and replace
         $\Roles$ by $\Allocate(L_j,F_k,\Roles)$.
         The required history is empty for $k=1,2$.
       \item Start the next phase in slot $j$ and record its start tick,

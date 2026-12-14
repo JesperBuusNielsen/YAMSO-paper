@@ -68,7 +68,7 @@ protocol operations (a \emph{hook}). $\mathcal S$ runs $\FLedger[\Pi]$ with vers
     Corruption of $\pid$
   \end{minipage}\hfill
   \begin{minipage}[c]{.555\linewidth}\raggedleft
-    $(P,\widetilde c_P,\tau_P,\sigsk_P,\rho_P^{\mathsf{sig}})$\\
+    $(P,\PIDaux_P)$\\
     $(s,F_s,\boldsymbol{\pid}_s,\ReadyTick_s)$\\
     $(\Input,\pid,j,s,a,\xpub)$ or $(\Input,\pid,j,\bot)$\\
     $(\SelectedInput,s,a,j)$\\
@@ -76,7 +76,7 @@ protocol operations (a \emph{hook}). $\mathcal S$ runs $\FLedger[\Pi]$ with vers
     Corruption records, relayed inputs and $(\Deliver,r,\pid,v)$
   \end{minipage}
   \end{minipage}};
-\node[entity,anchor=north] (ideal) at (bottom.south) {Ideal task $\FMPC[G]$};
+\node[entity,anchor=north] (ideal) at (bottom.south) {Ideal task $\FMPC[G,\PID_\Pi]$};
 \foreach \upper/\lower in {env/sim,sim/ideal}{
   \draw[message] ([xshift=4pt]\upper.south west) -- ([xshift=4pt]\lower.north west);
   \draw[message] ([xshift=-4pt]\lower.north east) -- ([xshift=-4pt]\upper.south east);

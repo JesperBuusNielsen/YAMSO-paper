@@ -52,7 +52,7 @@
   {$\FLedger[\Pi]$\\[-1pt]{\fontsize{7.5}{9}\selectfont simulated}};
 \node[box,minimum width=4.6075cm,minimum height=2.945cm]
   (mpc) at (14.675,-9.75) {};
-\node at (14.675,-8.85) {{\large $\FMPC[G]$}};
+\node at (14.675,-8.85) {{\large $\FMPC[G,\PID]$}};
 \node[align=center] at (14.675,-9.85)
   {$(\sigma_s,\ysec_s,\ypub_s)$\\[3pt]$=F_s(\sigma_{s-1},\xsec_s)$};
 \node[text=black!70] at (14.675,-10.8) {Retains private state $\sigma_s$};
@@ -92,7 +92,7 @@
   {$\Register$, $\Announce$, $\Proceed$\\
    $\CommitInput$, $\CorruptInput$\\Corruption};
 \node[labeltext,text=YasoControl,anchor=east,align=right,font=\fontsize{7.5}{9}\selectfont] at (16.77,-7.25)
-  {$\pk,\widetilde c,\tau,\sigsk,\rho_{\mathsf{sig}}$\\
+  {$(\pid,\PIDaux)$\\
    $(s,F_s,\boldsymbol{\pid}_s,\ReadyTick_s)$\\$\xpub$; input notices / indices\\
    $(\xpub_s,\ypub_s)$, $(\Deliver,r,\pid,v)$\\corrupt outputs / records};
 

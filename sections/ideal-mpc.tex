@@ -8,20 +8,21 @@ public inputs and outputs; each circuit updates a private state, supplies
 private outputs to its recipients, and produces one common public output.
 Its application I/O and its separate interface to the simulator appear
 on the right of Figure~\ref{fig:model-simulation}.
+The \hyperlink{mpc-explicit-parties}{alternative to
+Figures~\ref*{fig:mpc-registration} and~\ref*{fig:mpc-execution}} gives the
+task with explicit parties and adversarially scheduled evaluation and delivery.
 
 \begin{figure}[!ht]
 \centering
 \fbox{%
 \begin{minipage}{0.95\textwidth}
 \small
-\textbf{The ideal task $\FMPC[G]$: registration and announcements.}
+\textbf{The ideal task $\FMPC[G,\PID]$: registration and announcements.}
 
 Parameters: security parameter $\lambda$, session $\sid$, the reactive
 circuit rule $G$ and public-input bound $b_{\mathsf{pub}}(\lambda)$ of
-Section~\ref{sec:reactive-task}, the RNCE and
-signature schemes used for application registration, and a fixed RNCE
-simulator $\SimNCE$.  RNCE uses the fixed delivery-message length
-$\ell_{\mathsf{del}}$.
+Section~\ref{sec:reactive-task}, and a PPT algorithm $\PID$ that samples
+an application identifier and auxiliary information.
 
 Retain the clock count $r$, initially zero; the private state
 $\sigma=\epsilon$; an initially empty public history
@@ -37,23 +38,15 @@ Allocated pids remain reserved.  Execution uses Figure~\ref{fig:mpc-execution}.
 
 \begin{description}
   \item[$\Register()$ from the adversary.]
-    Sample
-    \[
-      (\widetilde{\ncek},\widetilde c,\tau)
-          \sample\SimNCE(1^\lambda),\qquad
-      (\sigvk,\sigsk)\gets\SigGen(1^\lambda;\rho_{\mathsf{sig}})
-    \]
-    with uniform $\rho_{\mathsf{sig}}$, and set
-    $\pid=(\widetilde{\ncek},\sigvk)$.
-    Reject a repeated pid.  Otherwise append it to the registry,
-    with an empty application record and corruption flag false.
-    Give $(\pid,\widetilde c,\tau,\sigsk,\rho_{\mathsf{sig}})$ to the
+    Sample $(\pid,\PIDaux)\sample\PID(1^\lambda)$. Reject a repeated pid.
+    Otherwise append $\pid$ to the registry with an empty application
+    record and corruption flag false. Give $(\pid,\PIDaux)$ to the
     adversary and output $\pid$ to pid $\pid$.
 
   \item[$\Announce(s)$ from the adversary.]
     Require that $s$ is the next unannounced round and
-    $(\xpub_t,\ypub_t)_{1\le t\le s-2}$ is available.
-    Compute $F_s=G\bigl(s,(\xpub_t,\ypub_t)_{1\le t\le s-2}\bigr)$.
+    $(\xpub_i,\ypub_i)_{1\le i\le s-2}$ is available.
+    Compute $F_s=G\bigl(s,(\xpub_i,\ypub_i)_{1\le i\le s-2}\bigr)$.
     Require at least $g_s+h_s$ unallocated registered pids.
     Assign the first $g_s$ to the input-provider vector
     $\boldsymbol{\pid}^{\mathsf{in}}_s$ and the next $h_s$ to the
@@ -76,6 +69,7 @@ Allocated pids remain reserved.  Execution uses Figure~\ref{fig:mpc-execution}.
 All registered pids may be corrupted at any time.  Inputs are identified
 by their sender pid; the execution and corruption handlers are in
 Figure~\ref{fig:mpc-execution}.
+
 \end{minipage}}
 \caption{The ideal MPC task: registration, assignment, and starting a round.}
 \label{fig:mpc-registration}
@@ -97,7 +91,7 @@ Write $\xsec_s=(\xsec_{s,a})_a$ and $\xpub_s=(\xpub_{s,a})_a$.
 The public history selects the application circuit, which receives only
 the secret input vector:
 \[
-  F_s=G\bigl(s,(\xpub_t,\ypub_t)_{1\le t\le s-2}\bigr),
+  F_s=G\bigl(s,(\xpub_i,\ypub_i)_{1\le i\le s-2}\bigr),
   \qquad
   (\sigma_s,\ysec_s,\ypub_s)=F_s(\sigma_{s-1},\xsec_s).
 \]
@@ -118,7 +112,7 @@ not be passed through $F_s$.
 \fbox{%
 \begin{minipage}{0.95\textwidth}
 \small
-\textbf{The ideal task $\FMPC[G]$: inputs, clock events, and corruption.}
+\textbf{The ideal task $\FMPC[G,\PID]$: inputs, clock events, and corruption.}
 Use the parameters and retained state of Figure~\ref{fig:mpc-registration}.
 For each started round and provider $a$, retain the selected input pair
 $\ChosenInput_{s,a}$ and committed input pair $\CommittedInput_{s,a}$,
@@ -220,18 +214,10 @@ the encrypted state to the following garbled round.
 \label{sec:mpc-execution}
 
 Figures~\ref{fig:mpc-registration} and~\ref{fig:mpc-execution} together
-define $\FMPC[G]$.  All messages carry the session identifier $\sid$.
-Registration produces the same public identifier format as
-Figure~\ref{fig:protocol-steps}: $\pid=(\ncek,\sigvk)$.
-The ideal task uses these strings as identifiers.  It samples the NCE
-registration string using $\SimNCE$ and gives the associated explanation
-material to the adversary, together with the independently generated
-signing key and its tape.  These are the extra registration values on
-the upward arrow from $\FMPC$ to $\mathcal S$ in
-Figure~\ref{fig:model-simulation}; they contain no application inputs.
-In the realization proof, they let the simulator explain the keys and
-tapes exposed by the implementation without choosing the application's
-pids itself.
+define $\FMPC[G,\PID]$.  All messages carry the session identifier $\sid$.
+Figure~\ref{fig:model-simulation} shows the registration reply
+$(\pid,\PIDaux)$ on the adversarial interface. The realization below
+specifies $\PID$ for our protocol.
 
 The adversary chooses when to announce each round and when to proceed.
 An announcement assigns the next unused application registrations to
@@ -253,7 +239,109 @@ Figure~\ref{fig:protocol-schedule}; an intervening corruption exposes an
 already-computed output before its delivery.  Once the input window is
 started, these events are driven by the clock.
 
+% Unnumbered during the refactor so that the proof still cites its original figures.
+\begin{figure}[!htbp]
+\centering
+\fbox{%
+\begin{minipage}{0.95\textwidth}
+\small
+\hypertarget{mpc-explicit-parties}{\textbf{The ideal task $\FMPC[G,\PID]$ with explicit parties.}}
+
+Fix a session $\sid$, security parameter $\lambda$, circuit rule $G$, and pid
+generator $\PID$. The ordered set $\RegisteredPids$ contains the registered pids,
+with $\pid_i$ its $i$th registration. The set $\CorruptPids$ contains the
+corrupted pids. $\EvalsAnnounced$ counts successful announcements and
+$\EvalsCompleted$ counts evaluations. Initially
+\[
+  \RegisteredPids=\CorruptPids=\varnothing,\qquad
+  \EvalsAnnounced=\EvalsCompleted=0,\qquad \sigma_0=\epsilon.
+\]
+Write $\PendingOutput[\pid]$ for the output awaiting delivery to $\pid$.
+The circuit layout $(g_s,h_s)$ and input spaces $\mathcal X_{s,a}$ are as in
+Section~\ref{sec:reactive-task}.
+
+\begin{description}
+  \item[$\Register()$ from the adversary.]
+    Sample $(\pid,\PIDaux)\sample\PID(1^\lambda)$. Require $\pid\notin \RegisteredPids$.
+    Append $\pid$ to $\RegisteredPids$ and set $\PendingOutput[\pid]\gets\bot$. Give $(\pid,\PIDaux)$ to
+    the adversary and output $\pid$ to pid $\pid$.
+
+  \item[$\Announce()$ from the adversary.]
+    Let $s=\EvalsAnnounced+1$. Require $\EvalsCompleted\ge s-2$, returning $\bot$ otherwise. Compute
+    \[
+      F_s=G\bigl(s,(\xpub_i,\ypub_i)_{1\le i\le s-2}\bigr),
+      \qquad \RolesAssigned=\sum_{i=1}^{s-1}(g_i+h_i).
+    \]
+    If $|\RegisteredPids|<\RolesAssigned+g_s+h_s$, return $\bot$. Otherwise set
+    \[
+      \boldsymbol{\pid}^{\mathsf{in}}_s\gets(\pid_{\RolesAssigned+a})_{a\in[g_s]},
+      \qquad
+      \boldsymbol{\pid}^{\mathsf{out}}_s\gets(\pid_{\RolesAssigned+g_s+j})_{j\in[h_s]}.
+    \]
+    Set $\EvalsAnnounced\gets s$. Let $\RoundNotice=(s,F_s,(\boldsymbol{\pid}^{\mathsf{in}}_s,\boldsymbol{\pid}^{\mathsf{out}}_s))$.
+    For every $a\in[g_s]$, set $x_{s,a}\gets\bot$ and
+    $\PendingOutput[\pid^{\mathsf{in}}_{s,a}]\gets \RoundNotice$. Give $\RoundNotice$ to the adversary.
+
+  \item[$\Input(s,x)$ from pid $\pid$.]
+    If $\pid\in \CorruptPids$, give $(s,\pid,x)$ to the adversary and return.
+    Require $\EvalsCompleted<s\le \EvalsAnnounced$, $\pid=\pid^{\mathsf{in}}_{s,a}$ for some $a\in[g_s]$,
+    $x=(\xsec,\xpub)\in\mathcal X_{s,a}$, and $x_{s,a}=\bot$.
+    Set $x_{s,a}\gets x$ and give $(s,\pid,\xpub)$ to the adversary.
+
+  \item[$\Input(s,\pid,x)$ from the adversary.]
+    Require $\pid\in \CorruptPids$, $\EvalsCompleted<s\le \EvalsAnnounced$, $\pid=\pid^{\mathsf{in}}_{s,a}$ for some
+    $a\in[g_s]$, and $x\in\mathcal X_{s,a}$. Set $x_{s,a}\gets x$.
+
+  \item[$\Eval()$ from the adversary.]
+    Let $s=\EvalsCompleted+1$. Require $s\le \EvalsAnnounced$. For each $a\in[g_s]$ with $x_{s,a}=\bot$,
+    set $x_{s,a}\gets(0^{\ell_{s,a}},\epsilon)$. With
+    $x_{s,a}=(\xsec_{s,a},\xpub_{s,a})$, compute
+    \[
+       (\sigma_s,\ysec_s,\ypub_s)\gets
+       F_s\bigl(\sigma_{s-1},(\xsec_{s,a})_{a\in[g_s]}\bigr),
+       \qquad \xpub_s\gets(\xpub_{s,a})_{a\in[g_s]}.
+    \]
+    Set $\EvalsCompleted\gets s$ and $\PendingOutput[\pid^{\mathsf{out}}_{s,j}]\gets\ysec_{s,j}$ for each $j\in[h_s]$.
+    Give $(s,\xpub_s,\ypub_s)$ to the adversary and then give it
+    $(s,j,\ysec_{s,j})$ for each $j\in[h_s]$ with $\pid^{\mathsf{out}}_{s,j}\in \CorruptPids$,
+    in increasing $j$.
+
+  \item[$\Deliver(\pid)$ from the adversary.]
+    Require $\pid\in \RegisteredPids$ and $\PendingOutput[\pid]\ne\bot$. Set $\Output\gets \PendingOutput[\pid]$ and $\PendingOutput[\pid]\gets\bot$.
+    If $\pid\in \CorruptPids$, give $(\Deliver,\pid,\Output)$ to the adversary. Otherwise output $\Output$ to pid $\pid$.
+
+  \item[$\Read()$ from any party or the adversary.]
+    Return $(\ypub_i)_{1\le i\le \EvalsCompleted}$ to the caller.
+
+  \item[On corruption of pid $\pid\in \RegisteredPids\setminus \CorruptPids$.]
+    Set $\CorruptPids\gets \CorruptPids\cup\{\pid\}$. Give the adversary $(s,x)$ from every
+    $\Input(s,x)$ received from $\pid$, in arrival order, including calls that
+    failed a requirement. Also give it $(s,j,\ysec_{s,j})$ for each
+    $s\in[\EvalsCompleted]$, $j\in[h_s]$ with $\pid^{\mathsf{out}}_{s,j}=\pid$.
+\end{description}
+\end{minipage}}
+\par\smallskip
+{\small\textbf{Alternative to Figures~\ref{fig:mpc-registration}
+and~\ref{fig:mpc-execution}.} Evaluation is the input deadline, even for a provider whose announcement
+is still pending.\par}
+\end{figure}
+
 \subsection{Realization}
+\label{sec:mpc-realization}
+For protocol $\Pi$, define $\PID_\Pi(1^\lambda)$ as follows.
+Sample $(\widetilde{\ncek},\widetilde c,\tau)\sample\SimNCE(1^\lambda)$
+at delivery-message length $\ell_{\mathsf{del}}$.
+Independently draw a uniform signing-key generation tape $\rho_{\mathsf{sig}}$
+and compute $(\sigvk,\sigsk)\gets\SigGen(1^\lambda;\rho_{\mathsf{sig}})$.
+Return $(\pid,\PIDaux)$, where
+\[
+  \pid=(\widetilde{\ncek},\sigvk),\qquad
+  \PIDaux=(\widetilde c,\tau,\sigsk,\rho_{\mathsf{sig}}).
+\]
+The pid has the application-key format of Figure~\ref{fig:protocol-steps}.
+The auxiliary information lets the simulator prepare a delivery to that
+same pid and explain it if the party is corrupted.
+
 \begin{theorem}[Ongoing MPC in the YASO model]
 \label{thm:yaso-mpc}
 Fix a reactive task rule $G$ with the public size bounds of
@@ -269,7 +357,7 @@ With sharing threshold $t=\lambda$ and committee size $n=2\lambda+1$,
 the protocol $\Pi$ of
 Section~\ref{sec:construction}, executed by $\FLedger[\Pi]$ in the
 synchronous YASO model of Section~\ref{sec:ledger}, computationally
-UC-realizes the ideal task $\FMPC[G]$ defined above.
+UC-realizes $\FMPC[G,\PID_\Pi]$.
 Setup fixes bounds on individual samples and requires no advance bound
 on the number of I/O rounds.
 \end{theorem}

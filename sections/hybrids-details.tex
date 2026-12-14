@@ -112,7 +112,7 @@ binding. The reductions transferring $\BadDecryption$ from $H_3$ to $H_6$
 generate the input and state keys themselves.
 
 The circuit rule remains
-$F_s=G(s,(\xpub_t,\ypub_t)_{t\leq s-2})$ as in
+$F_s=G(s,(\xpub_i,\ypub_i)_{i\leq s-2})$ as in
 Section~\ref{sec:reactive-task}, using the committed public input
 components.  Figure~\ref{fig:mpc-registration}, $\Announce$, fixes the
 circuit and assignments.  Figure~\ref{fig:mpc-execution} specifies input
@@ -200,7 +200,7 @@ between hooks invoke the versions selected by the current experiment.
  from Figure~\ref{fig:protocol-steps}. For $\Computation$, the hook runs
  $\Gen$, retains the secret key and generation tape, and returns the pid.
  For $\Application$, the internal $\FMPC$ calls $\Gen$ once in place of
- both key draws in $\Register()$. Its success reply supplies the hook with
+ $\PID_\Pi$ in $\Register()$. Its success reply supplies the hook with
  the pid, both secret keys and their generation tapes. The hook retains
  those values and returns the pid to the ledger.
  $\Packet(P,m)$ now receives a known plaintext at every designated call;

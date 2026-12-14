@@ -416,7 +416,7 @@ component defaults. The signed public input still counts.
 The application circuit $F_s$ updates the private state and produces
 private recipient outputs $\ysec_s$ and one public output $\ypub_s$.
 We use the reactive-task rule of Section~\ref{sec:reactive-task}:
-$F_s=G\bigl(s,(\xpub_t,\ypub_t)_{1\le t\le s-2}\bigr)$, with empty history for $s=1,2$.
+$F_s=G\bigl(s,(\xpub_i,\ypub_i)_{1\le i\le s-2}\bigr)$, with empty history for $s=1,2$.
 Figure~\ref{fig:round-circuit} constructs the plaintext circuit $C_s$
 that surrounds $F_s$ with input decryption, state transfer, and output
 masking.  The square brackets in $\RoundCircuit_s[\ldots]$ name the
@@ -675,7 +675,7 @@ Parameter: committee size $n$.
 
 The circuit-selection rule is the fixed public $G$ of
 Section~\ref{sec:reactive-task}.  Once the preceding public inputs and outputs needed
-for $F_s=G\bigl(s,(\xpub_t,\ypub_t)_{1\le t\le s-2}\bigr)$ are available, the protocol can
+for $F_s=G\bigl(s,(\xpub_i,\ypub_i)_{1\le i\le s-2}\bigr)$ are available, the protocol can
 allocate its participants.  Figure~\ref{fig:role-allocation} performs one
 such allocation.  Figure~\ref{fig:protocol-schedule} specifies when to
 call it and how to recover the preceding public inputs and outputs.

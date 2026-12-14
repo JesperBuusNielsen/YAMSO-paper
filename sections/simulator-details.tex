@@ -206,8 +206,9 @@ encryption of $m$ and caches the result.
  \item $\Register(\Class,\beta)$ generates the registered pid as follows.
    For $\Application$, send $\Register()$ to $\FMPC$. On rejection,
    return the rejection to the adversary and end this registration.
-   On success, retain the reply
-   $(P,\widetilde c_P,\tau_P,\sigsk_P,\rho^{\mathsf{sig}}_P)$ and return $P$.
+   On success, receive $(P,\PIDaux_P)$, retain
+   $(\widetilde c_P,\tau_P,\sigsk_P,\rho^{\mathsf{sig}}_P)=\PIDaux_P$,
+   and return $P$.
    For $\Computation$, if $\beta=1$, run $\RNCE.\KeyGen$ and retain
    the receiver key and its complete generation tape. If $\beta=0$, draw
    $(\ncek_P,\widetilde c_P,\tau_P)\sample\RNCE.\SimNCE(1^\lambda)$
