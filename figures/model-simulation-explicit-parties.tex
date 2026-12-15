@@ -1,78 +1,97 @@
-\definecolor{ink}{HTML}{223043}
-\definecolor{app}{HTML}{235E82}
-\definecolor{adv}{HTML}{73506D}
-\definecolor{resource}{HTML}{43596A}
-\definecolor{clockcol}{HTML}{687480}
-\tikzset{ent/.style={draw=ink!80,fill=white,line width=.65pt,rounded corners=2pt},
-  geom/.style={font=\sffamily\fontsize{10}{12}\selectfont,text=ink},
-  arr/.style={-{Latex[length=2mm,width=1.35mm]},line width=.73pt},
-  clk/.style={draw=clockcol,dash pattern=on 2.6pt off 2pt,line width=.55pt},
-  label/.style={inner sep=0pt,font=\fontsize{9.5}{11.5}\selectfont},
-  inlabel/.style={inner sep=0pt,align=left,font=\fontsize{9}{12.5}\selectfont,text=resource}}
-% A horizontal exchange. The first arrow runs from the environment, the second to it.
-\newcommand{\exchange}[5]{%
-  \draw[arr,#1] (1.45,#2) -- (8.58,#2) node[midway,above=2pt,label] {#4};
-  \draw[arr,#1] (8.58,#3) -- (1.45,#3) node[midway,above=2pt,label] {#5};}
-\newcommand{\appmessages}{%
-  \draw[arr,app] (8.58,3.18) -- (1.45,3.18) node[midway,above=2pt,label] {$\pk$ at application registration};
-  \draw[arr,app] (8.58,2.63) -- (1.45,2.63) node[midway,above=2pt,label] {$(s,F_s,\boldsymbol{\pid}_s)$ to each input provider};
-  \draw[arr,app] (1.45,2.08) -- (8.58,2.08) node[midway,above=2pt,label] {$\Input((s,a,x))$ at application pid $\pk$};
-  \draw[arr,app] (8.58,1.53) -- (1.45,1.53) node[midway,above=2pt,label] {$\ysec_{s,j}$ to output recipient $j$};}
-\newcommand{\registrymessages}{%
-  \exchange{adv}{10.06}{9.52}{$\Register(\Class)$}{$\pk$}
-  \exchange{adv}{8.98}{8.44}{$\Read$}{Live ledger $L$}}
-\newcommand{\corruptmessages}[2]{\exchange{adv}{#1}{#2}{Corrupt eligible $\pk$ \quad $\Post(m)$ via corrupt pid}{Local state on corruption}}
-\newcommand{\frameworld}[1]{%
-  \node[geom,anchor=west,font=\sffamily\bfseries\large] at (0,11.22) {#1};
-  \draw[ent,fill=ink!3] (0,.12) rectangle (1.45,10.60);
-  \node[geom,rotate=90,font=\sffamily\large] at (.725,5.36) {Environment $\mathcal Z$};
-  \draw[clk] (17.90,8.95) -- (19.15,8.95) -- (19.15,5.90);
-  \draw[clk] (17.90,1.90) -- (19.15,1.90) -- (19.15,5.12);
-  \draw[ent,draw=clockcol,fill=clockcol!5] (18.35,5.12) rectangle (19.95,5.90);
-  \node[geom] at (19.15,5.51) {$\FClock$};
-  \draw[clk] (.725,.12) -- (.725,-.20) -- (20.27,-.20) -- (20.27,5.51) -- (19.95,5.51);}
-\newcommand{\copies}{%
-  \begin{scope}[xshift=8.92cm,yshift=7.55cm]
-    \tikzset{copy/.style={ent,draw=adv,densely dashed,fill=white}}
-    \draw[copy] (0,2.01) rectangle (4.38,2.79);
-    \node[geom] at (2.19,2.40) {$\FLedger$};
-    \draw[copy] (0,0) rectangle (4.38,.78);
-    \node[geom] at (2.19,.39) {$\Pi$};
-    \draw[arr,resource] (.23,2.01) -- (.23,.78);
-    \node[inlabel,anchor=west] at (.38,1.395) {$(\pk,\sk)$\\$L_r$};
-    \draw[arr,resource] (2.42,.78) -- (2.42,2.01);
-    \node[inlabel,anchor=west] at (2.57,1.395) {$\Read$\\$\Post(m)$};
-  \end{scope}}
-\begin{tikzpicture}[x=1cm,y=1cm,geom]
-  \frameworld{Real execution}
-  \draw[ent,fill=resource!4] (8.58,7.30) rectangle (17.90,10.60);
-  \node[geom,font=\large] at (13.24,9.30) {$\FLedger$};
-  \node[geom] at (13.24,8.53) {Setup, registration, and the public record $L$};
-  \draw[ent,fill=app!4] (8.58,.12) rectangle (17.90,4.84);
-  \node[geom,font=\large] at (13.24,2.94) {$\Pi=(P_{\pk_1},\ldots,P_{\pk_\ell})$};
-  \node[geom] at (13.24,2.07) {Application and computation parties, $\pid_i=\pk_i$};
-  \registrymessages\corruptmessages{4.35}{3.81}\appmessages
-  \draw[arr,resource] (9.02,7.30) -- (9.02,4.84);
-  \node[inlabel,anchor=west] at (9.20,6.07) {$(\pk,\sk)$ privately to pid $\pk$\\$L_r$ on $\Read$};
-  \draw[arr,resource] (13.73,4.84) -- (13.73,7.30);
-  \node[inlabel,anchor=west] at (13.91,6.07) {$\Read$\\$\Post(m)$ from $\pid=\pk$};
-  \begin{scope}[yshift=-12.1cm]
-    \frameworld{Ideal execution}
-    \draw[ent,draw=adv,fill=adv!4] (8.58,7.30) rectangle (17.90,10.60);
-    \node[geom,text=adv,font=\sffamily\bfseries\normalsize] at (15.61,9.19) {Simulator $\mathcal S$};
-    \node[geom,text=adv,font=\sffamily\small] at (15.61,8.68) {Simulated parties and ledger};
-    \copies
-    \draw[ent,fill=app!4] (8.58,.12) rectangle (17.90,3.68);
-    \node[geom,font=\large] at (13.24,2.43) {$\FMPC[G,\PID]$};
-    \node[geom] at (13.24,1.56) {Application pids and private state $\sigma_s$};
-    \registrymessages\corruptmessages{7.90}{7.38}\appmessages
-    \draw[arr,resource] (8.86,7.30) -- (8.86,3.68);
-    \node[inlabel,anchor=west] at (9.04,5.49) {$\Register()$\\
-      $\Announce(s),\ \Proceed(s)$\\$\CommitInput(s,a)$\\$\CorruptInput(s,a,x)$\\Corrupt an application pid};
-    \draw[arr,resource] (13.48,3.68) -- (13.48,7.30);
-    \node[inlabel,anchor=west,font=\fontsize{8.8}{10.6}\selectfont] at (13.66,5.49) {$(\pid,\PIDaux)$ at registration\\
-      $(s,F_s,\boldsymbol{\pid}_s,\ReadyTick_s)$\\Input notice with $\xpub$ or $\bot$\\$(\SelectedInput,s,a,j)$\\
-      $(s,\xpub_s,\ypub_s)$\\Corrupt-pid inputs and outputs\\
-      $(\Deliver,r,\pid,v)$ for corrupt pids\\Application record on corruption};
-  \end{scope}
+% Included inside a figure. The upper and lower panels are distinct executions.
+\begingroup
+\definecolor{yasoapp}{HTML}{205F84}
+\definecolor{yasoadv}{HTML}{784666}
+\definecolor{yasores}{HTML}{334756}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  entity/.style={draw=yasores,line width=.55pt,rounded corners=1.5pt},
+  env/.style={entity,fill=yasores!5},
+  party/.style={entity,draw=yasoapp,fill=yasoapp!4},
+  sim/.style={entity,draw=yasoadv,fill=yasoadv!4},
+  copy/.style={entity,draw=yasoadv,dashed,fill=white},
+  arrow/.style={-{Latex[length=1.8mm,width=1.3mm]},line width=.7pt},
+  exchange/.style={arrow,draw=yasoadv},
+  appio/.style={arrow,draw=yasoapp},
+  wire/.style={arrow,draw=yasores},
+  msg/.style={midway,above=.9pt,inner sep=.3pt,font=\footnotesize},
+  note/.style={font=\footnotesize,inner sep=0pt},
+  title/.style={anchor=west,font=\small\bfseries,inner sep=0pt}]
+\def\leftedge{1.15}
+\def\rightedge{8.45}
+\def\outeredge{15.6}
+\newcommand{\envpanel}[1]{%
+  \node[title] at (0,5.75) {#1};
+  \draw[env] (0,-.10) rectangle (\leftedge,5.45);
+  \node[rotate=90,font=\small] at (.575,2.67) {Environment $\mathcal Z$};}
+\newcommand{\todest}[3]{\draw[#1] (\leftedge,#2) -- (\rightedge,#2)
+  node[msg]{#3};}
+\newcommand{\toenv}[3]{\draw[#1] (\rightedge,#2) -- (\leftedge,#2)
+  node[msg]{#3};}
+\newcommand{\applicationio}{%
+  \toenv{appio}{1.58}{$\pid$ at registration}
+  \toenv{appio}{1.10}{$(s,F_s,\boldsymbol{\pid}_s)$ to an input provider}
+  \todest{appio}{.61}{$\Input(s,x)$ at that provider}
+  \toenv{appio}{.12}{$\ysec_{s,j}$ to its recipient}}
+\envpanel{Real execution}
+\def\relayleft{1.72}
+\def\relayright{2.25}
+\draw[sim] (\relayleft,1.94) rectangle (\relayright,5.45);
+\node[rotate=90,font=\footnotesize] at (1.985,3.695) {Dummy adversary $\mathcal D$};
+\newcommand{\relayout}[2]{%
+  \draw[exchange] (\leftedge,#1) -- (\relayleft,#1);
+  \draw[exchange] (\relayright,#1) -- (\rightedge,#1) node[msg]{#2};}
+\newcommand{\relayin}[2]{%
+  \draw[exchange] (\rightedge,#1) -- (\relayright,#1) node[msg]{#2};
+  \draw[exchange] (\relayleft,#1) -- (\leftedge,#1);}
+\draw[entity,fill=yasores!3] (\rightedge,3.98) rectangle (\outeredge,5.45);
+\node at (12.02,4.90) {$\FLedger$};
+\node[note] at (12.02,4.42) {Public record $L$};
+\draw[party] (\rightedge,-.10) rectangle (\outeredge,2.38);
+\node at (12.02,1.51) {$\Pi=(P_{\pk_1},\ldots,P_{\pk_\ell})$};
+\node[note] at (12.02,.91) {$P_{\pk_i}$ has identifier $\pk_i$ and receives $\sk_i$ privately.};
+\relayout{5.07}{$\Tick()$ to the ledger}
+\relayout{4.61}{$\Register(\Class)$ or $\Read()$ to the ledger}
+\relayin{4.14}{$\pk$ or live $L$}
+\relayout{2.09}{$\Tick()$ to the backdoor of $P_{\pk}$}
+\draw[wire] (8.85,3.98) -- (8.85,2.38);
+\node[note,anchor=west,align=left] at (9.02,3.17)
+  {$(\Class,\pk,\sk,\beta)$ at registration\\$L_r$ on $\Read()$};
+\draw[wire] (13.36,2.38) -- (13.36,3.98);
+\node[note,anchor=west,align=left] at (13.54,3.17)
+  {$\Read()$\\$\Post(m)$};
+\applicationio
+\begin{scope}[yshift=-6.32cm]
+\envpanel{Ideal execution}
+\draw[sim] (\rightedge,3.87) rectangle (\outeredge,5.45);
+\draw[copy] (8.78,4.71) rectangle (11.41,5.23);
+\draw[copy] (8.78,4.06) rectangle (11.41,4.58);
+\node[note] at (10.10,4.97) {$\FLedger$};
+\node[note] at (10.10,4.32) {$\Pi$};
+\node at (13.39,4.94) {Simulator $\mathcal S$};
+\node[note] at (13.39,4.40) {Ticks its simulated copies};
+\todest{exchange}{5.07}{$\Tick()$ and its addressee}
+\todest{exchange}{4.61}{$\Register(\Class)$ or $\Read()$ to the ledger}
+\toenv{exchange}{4.14}{$\pk$ or live $L$}
+\draw[party] (\rightedge,-.10) rectangle (\outeredge,2.00);
+\node at (12.02,1.24) {$\FMPC[G,\PID]$};
+\node[note] at (12.02,.68) {Private state $\sigma_s$};
+\draw[wire] (8.85,3.87) -- (8.85,2.00);
+\node[note,anchor=west,align=left] at (9.02,2.92)
+  {$\Register(),\ \Announce()$\\$\Eval(),\ \Deliver(\pid)$};
+\draw[wire] (12.62,2.00) -- (12.62,3.87);
+\node[note,anchor=west,align=left] at (12.79,2.92)
+  {$(\pid,\PIDaux)$\\$(s,F_s,\boldsymbol{\pid}_s)$\\$(s,\pid,\xpub)$};
+\def\dummyleft{7.18}
+\def\dummyright{7.71}
+\draw[party] (\dummyleft,-.18) rectangle (\dummyright,2.22);
+\node[rotate=90,font=\footnotesize] at (7.445,1.02) {Dummy parties};
+\begin{scope}
+  \let\rightedge\dummyleft
+  \applicationio
+\end{scope}
+\foreach \y in {1.58,1.10,.12}
+  \draw[appio] (\rightedge,\y) -- (\dummyright,\y);
+\draw[appio] (\dummyright,.61) -- (\rightedge,.61);
+\end{scope}
 \end{tikzpicture}
+\endgroup

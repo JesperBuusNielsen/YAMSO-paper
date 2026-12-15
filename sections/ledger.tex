@@ -101,6 +101,26 @@ component together with an encryption of the secret component.
 \subsection{Ledger execution}
 \label{sec:ledger-execution}
 
+\input{figures/ledger-code}
+\begin{figure}[p]
+\centering
+\fbox{%
+\begin{minipage}{0.95\textwidth}
+\small
+\textbf{The ledger $\FLedger[\Pi]$.}
+\LedgerState
+\begin{description}
+\LedgerOpeningHandlers
+\LedgerClosingHandlers
+\end{description}
+\LedgerRejectMalformed
+\end{minipage}}
+\caption{Execution of a YASO protocol.  Silence preserves protection for
+an initially honest computation party; only an actual posting sets
+$\HasSpoken$.}
+\label{fig:yaso-ledger}
+\end{figure}
+
 Fix $\Pi$, $\lambda$, $\sid$, and a computation-corruption probability
 $p\in[0,1)$.  Figure~\ref{fig:yaso-ledger} defines
 $\FLedger[\Pi]$; all commands and records are session-tagged.
@@ -135,58 +155,6 @@ record this same status, and an allowed corruption discloses the retained
 state associated with that pid.  The ledger neither checks signatures nor
 interprets posted messages.
 
-\input{figures/ledger-code}
-\begin{figure}[p]
-\centering
-\fbox{%
-\begin{minipage}{0.95\textwidth}
-\small
-\textbf{The ledger $\FLedger[\Pi]$.}
-\LedgerState
-\begin{description}
-\LedgerOpeningHandlers
-\LedgerClosingHandlers
-\end{description}
-\LedgerRejectMalformed
-\end{minipage}}
-\caption{Execution of a YASO protocol.  Silence preserves protection for
-an initially honest computation party; only an actual posting sets
-$\HasSpoken$.}
-\label{fig:yaso-ledger}
-\end{figure}
-
-% Unnumbered during the refactor so the proofs still cite the original figures.
-\begin{figure}[tbp]
-\centering
-\fbox{%
-\begin{minipage}{0.95\textwidth}
-\small
-\textbf{The ledger $\FLedger$.}
-Fix a session $\sid$, security parameter $\lambda$, and algorithms
-$\CRS$ and $\Gen$. On initialization, sample $\crs\sample\CRS(1^\lambda)$
-and set $L=((\Setup,\sid,\crs),\Tick)$, with the initial $\Tick$ numbered zero.
-\begin{description}
-  \item[$\Register(\Class)$ from the adversary.]
-    For $\Class\in\{\Application,\Computation\}$, sample
-    $(\pk,\sk)\sample\Gen(1^\lambda,\crs,\Class)$.
-    Reject if $\pk$ is already registered in $L$. Otherwise append
-    $(\Register,\pk,\Class)$ to $L$, privately deliver $(\pk,\sk)$
-    to the party with $\pid=\pk$, and return $\pk$ to the adversary.
-  \item[$\Post(m)$ from the party with $\pid=\pk$.]
-    Require $m\in\bits^*$, a registration for $\pk$ in $L$, and
-    no earlier $\Message$ entry from $\pk$ in $L$.
-    Append $(\Message,\pk,m)$ to $L$.
-  \item[$\Read$.]
-    To a party, return the prefix of $L$ through its most recent $\Tick$.
-    To the adversary, return $L$.
-  \item[$\Tick$ from $\FClock$.] Append $\Tick$ to $L$.
-\end{description}
-\end{minipage}}
-\par\smallskip
-{\small\textbf{Alternative to Figure~\ref{fig:yaso-ledger}.}
-The ledger with explicit protocol parties.\par}
-\end{figure}
-
 The parameter $p$ belongs to the execution model.  Committee sizes and
 sharing thresholds belong to the concrete protocol, not to the ledger.
 Security is stated separately by specifying a target functionality
@@ -195,31 +163,6 @@ framework.  Section~\ref{sec:ideal-mpc} defines the ongoing task
 $\FMPC$.  Its circuit-selection rule belongs to the concrete
 protocol, while the ledger executes the supplied algorithms of $\Pi$.
 
-\subsection{Clocking a YASO protocol}
-\label{sec:yaso-protocol-clock}
-
-A YASO protocol $\Pi$ is a UC protocol whose parties communicate with one
-another through the ledger $\FLedger$ in the alternative to
-Figure~\ref{fig:yaso-ledger}. We follow the synchronous execution convention
-of YOSO~\cite[full version, Section~2.4 and Appendix~A.6]{GentryEtAl2021YOSOFull}:
-the environment supplies the parties' clock inputs.
-
-Let $L_r$ be the prefix of $L$ through tick $r$. In round $r$, the
-environment may give the input $(\Tick,r)$ once to each pid registered
-in $L_r$, in any order. An honest party runs its round procedure on this
-input. It may read $L_r$, post a message if it has yet to speak, and give
-local output to its caller. A pid registered during round $r$ first
-receives a clock input in round $r+1$. It remains on the list after
-posting and can give further local outputs. Ledger registration suffices
-for inclusion.
-
-The timing restriction is on the environment. It may request that
-$\FClock$ tick $\FLedger$ to begin round $r+1$ only after it has given
-$(\Tick,r)$ to every pid on the list and each still-honest recipient has
-finished its round procedure, including any activations needed to receive
-a subroutine reply or resume after giving local output. Other inputs,
-adversarial postings, and admissible corruptions may be interleaved with these turns. A corrupt
-pid need not respond, and the environment may leave the round unfinished.
-Katz et al.~\cite[Section~4.1]{KatzEtAl2013Synchronous} formalize round
-completion with a clock that collects signals from honest parties.
-Here completion is a condition on the environment's schedule.
+Section~\ref{sec:yaso-model-new} gives the formulation with explicit protocol
+parties. Figure~\ref{fig:explicit-ledger} specifies their ledger and
+Section~\ref{sec:yaso-protocol-clock} describes their synchronous execution.

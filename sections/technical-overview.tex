@@ -115,16 +115,8 @@ In either execution, $\mathcal Z$ drives time and the simulator must follow it.}
 \label{fig:model-simulation}
 \end{figure}
 
-\begin{figure}[tp]
-\centering
-\resizebox{\linewidth}{!}{\input{figures/model-simulation-explicit-parties}}
-\par\smallskip
-\begin{minipage}{\linewidth}
-\small\textbf{Alternative to Figure~\ref{fig:model-simulation}.}
-Real and ideal executions with explicit protocol parties.
-In this realization an application pid is its public key. Blue arrows trace registration, announcement, input and private output. The application input is $x=(\xsec,\xpub)$ and $\boldsymbol{\pid}_s=(\boldsymbol{\pid}^{\mathsf{in}}_s,\boldsymbol{\pid}^{\mathsf{out}}_s)$ lists its input and output pids. The ideal application arrows pass through the addressed dummy parties. Purple arrows show adversarial access, with the dummy adversary omitted. The simulator produces this view using its internal copies of the parties and ledger. $L_r$ is the prefix of $L$ through the latest tick. The clock connections leave the activation and delivery mechanism open.
-\end{minipage}
-\end{figure}
+Figure~\ref{fig:explicit-executions} gives the corresponding diagram for
+the model with explicit protocol parties in Section~\ref{sec:yaso-model-new}.
 
 \subsection{The construction}
 \label{sec:overview-construction}

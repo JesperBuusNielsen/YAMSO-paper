@@ -1,0 +1,82 @@
+\begin{figure}[tbp]
+\centering\fbox{\begin{minipage}{0.95\textwidth}\small
+\textbf{The ideal task $\FMPC[G,\PID]$.}
+Fix $\sid,\lambda,G$ and a PPT pid generator $\PID$. Initialize the ordered
+list $\RegisteredPids$ and the set $\CorruptPids$ to empty, put
+$\EvalsAnnounced=\EvalsCompleted=0$ and $\sigma_0=\epsilon$. A register
+$\PendingOutput[\pid]$ holds either $\bot$ or one value for delivery to $\pid$.
+\begin{description}
+  \item[$\Register()$ from the adversary.]
+    Sample $(\pid,\PIDaux)\sample\PID(1^\lambda)$. Reject a repeated
+    pid. Append $\pid$ to $\RegisteredPids$ and set $\PendingOutput[\pid]\gets\bot$.
+    Give $(\pid,\PIDaux)$ to the adversary and output $\pid$ to the party with that pid.
+  \item[$\Announce()$ from the adversary.]
+    Let $s=\EvalsAnnounced+1$. Require $\EvalsCompleted\ge s-2$.
+    Compute $F_s=G(s,(\xpub_i,\ypub_i)_{1\le i\le s-2})$ and let
+    $\RolesAssigned=\sum_{i=1}^{s-1}(g_i+h_i)$.
+    Require $|\RegisteredPids|\ge\RolesAssigned+g_s+h_s$.
+    With $\pid_i$ the $i$th registered pid, set
+    \[
+      \boldsymbol{\pid}^{\mathsf{in}}_s=(\pid_{\RolesAssigned+a})_{a\in[g_s]},
+      \qquad
+      \boldsymbol{\pid}^{\mathsf{out}}_s=(\pid_{\RolesAssigned+g_s+j})_{j\in[h_s]}.
+    \]
+    Set $\EvalsAnnounced\gets s$ and
+    $\RoundNotice=(s,F_s,\boldsymbol{\pid}_s)$, where
+    $\boldsymbol{\pid}_s=(\boldsymbol{\pid}^{\mathsf{in}}_s,\boldsymbol{\pid}^{\mathsf{out}}_s)$.
+    For each $a\in[g_s]$, set $x_{s,a}\gets\bot$ and
+    $\PendingOutput[\pid^{\mathsf{in}}_{s,a}]\gets\RoundNotice$.
+    Give $\RoundNotice$ to the adversary.
+  \item[$\Input(s,x)$ from pid $\pid$.]
+    If $\pid\in\CorruptPids$, give $(s,\pid,x)$ to the adversary and return.
+    Require $\EvalsCompleted<s\le\EvalsAnnounced$,
+    $\pid=\pid^{\mathsf{in}}_{s,a}$ for some $a\in[g_s]$,
+    $x_{s,a}=\bot$, and $x\in\mathcal X_{s,a}$. Set $x_{s,a}\gets x$
+    and give $(s,\pid,\xpub)$ to the adversary, where $x=(\xsec,\xpub)$.
+  \item[$\Input(s,\pid,x)$ from the adversary.]
+    Require $\pid\in\CorruptPids$, $\EvalsCompleted<s\le\EvalsAnnounced$,
+    $\pid=\pid^{\mathsf{in}}_{s,a}$ for some $a\in[g_s]$, and
+    $x\in\mathcal X_{s,a}$. Set $x_{s,a}\gets x$.
+  \item[$\Eval()$ from the adversary.]
+    Let $s=\EvalsCompleted+1$. Require $s\le\EvalsAnnounced$ and
+    \[
+      x_{s,a}\ne\bot \quad\text{for every }a\in[g_s]\text{ with }
+        \pid^{\mathsf{in}}_{s,a}\notin\CorruptPids.
+    \]
+    If $s>1$, also require
+    \[
+       \PendingOutput[\pid^{\mathsf{out}}_{s-1,j}]=\bot
+       \quad\text{for every }j\in[h_{s-1}]\text{ with }
+          \pid^{\mathsf{out}}_{s-1,j}\notin\CorruptPids.
+    \]
+    For each remaining $x_{s,a}=\bot$, set $x_{s,a}\gets(0^{\ell_{s,a}},\epsilon)$.
+    Compute
+    \[
+      (\sigma_s,\ysec_s,\ypub_s)\gets
+      F_s\bigl(\sigma_{s-1},(\xsec_{s,a})_{a\in[g_s]}\bigr),
+      \qquad \xpub_s\gets(\xpub_{s,a})_{a\in[g_s]}.
+    \]
+    Set $\EvalsCompleted\gets s$. For $j\in[h_s]$ set
+    $\PendingOutput[\pid^{\mathsf{out}}_{s,j}]\gets\ysec_{s,j}$.
+    Give $(s,\xpub_s,\ypub_s)$ to the adversary, followed by
+    $(s,j,\ysec_{s,j})$ for each corrupt recipient, in increasing $j$.
+  \item[$\Deliver(\pid)$ from the adversary.]
+    Require $\pid\in\RegisteredPids$ and
+    $\PendingOutput[\pid]\ne\bot$. Set $\Output\gets\PendingOutput[\pid]$
+    and $\PendingOutput[\pid]\gets\bot$. For an honest pid, output
+    $\Output$ to $\pid$. For a corrupt pid, give $(\Deliver,\pid,\Output)$
+    to the adversary.
+  \item[$\Read()$ from a party or the adversary.]
+    Return $(\ypub_i)_{1\le i\le\EvalsCompleted}$ to the caller.
+  \item[On corruption of $\pid\in\RegisteredPids\setminus\CorruptPids$.]
+    Add $\pid$ to $\CorruptPids$. Give the adversary $(s,x)$ from each
+    $\Input(s,x)$ received from that pid, in arrival order, including
+    unsuccessful calls. Give it $(s,j,\ysec_{s,j})$ for each completed
+    evaluation $s$ with $\pid^{\mathsf{out}}_{s,j}=\pid$.
+  \item[Application corruption status.] On a status query at a
+    registered application pid, return $[\pid\in\CorruptPids]$ to its caller.
+\end{description}
+\end{minipage}}
+\caption{The ideal functionality for ongoing MPC.}
+\label{fig:explicit-mpc}
+\end{figure}
