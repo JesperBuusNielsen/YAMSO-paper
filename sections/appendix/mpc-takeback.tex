@@ -1,0 +1,85 @@
+\section{MPC with abort against takeback}
+\label{app:mpc-takeback}
+
+Suppose the adversary sees a posting, corrupts its sender, and can then
+withdraw or replace the posting before the next ledger tick
+(after-the-fact removal~\cite{AbrahamEtAl2019Removal}). For this purpose
+the ledger privately associates each tentative entry with the caller
+of $\Post$. An honest party that posts is exposed even if its message is
+withdrawn. A replacement occupies the original position. The tick fixes
+the surviving postings and their order. Honest parties read this finalized
+prefix as in Section~\ref{sec:new-ledger}.
+
+We sketch an adaptation of Section~\ref{sec:construction-new} to realize
+the ongoing MPC task with abort. The robustness guarantee covers up to $t$
+altered positions, whereas takeback lets the adversary replace every
+speaker's posting. The committee keys registered in
+Figure~\ref{fig:new-ledger-parameters} already let readers check
+each release. After corruption the adversary can suppress the posted
+key. To change the decrypted share, it would have to supply a key that
+passes $\VerifySK$ and decrypts the member's packet differently
+(Definition~\ref{def:verify-sk}).
+
+\paragraph{Releasing a nonce or label.}
+At the tick closing a release phase, run $\PostedKeys$ as in
+Figure~\ref{fig:new-public-data} on the surviving postings of that phase.
+If each committee needed in that phase has a verified key at
+$n-t=t+1$ or more distinct indices, use the resulting key vectors
+in $\Coin.\Recover$ or $\Labels.\Recover$. Otherwise the computation
+stops at the first round that needs the missing value. This includes round $s$ if the missing nonce is $Q_{s+1}$,
+since round $s$ needs $\statepk_{s+1}$. An abort leaves the published
+prefix available for reading and ends further evaluations. When at most
+$t$ members per committee are initially corrupt and the honest postings
+survive, each selected committee supplies the required quorum.
+
+\paragraph{Why the simulation extends.}
+There are three changes to the argument.
+\begin{description}
+  \item[Registration and release.]
+  Lemma~\ref{lem:verifiable-rnce} supplies the receiver simulation for
+  the verifiable scheme. In the hybrid with genuine registered keys,
+  embed the verification game's $(\pk,\sk)$ at a guessed computation
+  registration. For each accepted replacement $\sk'$ at this position,
+  let $c$ be the packet and $\delta$ the reader's decryption tape.
+  If $\Dec(\sk',c;\delta)\ne\Dec(\sk,c;\delta)$, submit
+  $\ClaimKey(\sk',c,\delta)$. This wins the verification game.
+  There are only polynomially many registrations and decryptions to check.
+  Here even a single corrupt member's share has the first-stage
+  distribution of $\SimShare(\{i\})$, independent of the shared value,
+  and its packet uses fresh encryption coins. With the genuine keys,
+  decryption correctness applies to all these packets before the
+  adversary chooses which postings survive.
+  Any $t+1$ correct shares suffice for reconstruction
+  (Section~\ref{sec:secret-sharing}). The release check in the hybrids
+  should therefore test for a change in a packet's decryption under an
+  accepted key.
+  A missing quorum causes the prescribed abort in every hybrid.
+  \item[Fixing the inputs.]
+  At the tick closing the input phase, scan the surviving postings from
+  that phase in ledger order. Select the first valid signed record for
+  each provider.
+  If a provider is corrupted after posting, full NCE gives one explanation
+  for its original ciphertext. The simulator discloses the sender coins
+  and uses the matching receiver key and the circuit's decryption tape
+  to extract the secret input from the selected ciphertext.
+  Before $\Eval()$ it overwrites the corrupt provider's ideal input with
+  the resulting pair. An accepted record with failed decryption contributes
+  $(0^{\ell_{s,a}},\xpub_{s,a})$. If no record survives, the simulator
+  explicitly supplies $(0^{\ell_{s,a}},\epsilon)$.
+  \item[Evaluating and publishing.]
+  The simulator reserves the round description before the first tentative
+  nonce release, since the adversary can remember a withdrawn key.
+  It calls $\Eval()$ once the inputs are final, before the
+  first selected label committee speaks. Tentative postings may then
+  let the adversary evaluate the garbling even if it later suppresses
+  enough keys to prevent public recovery. The simulator calls $\Publish()$
+  only on successful finalized recovery (Figure~\ref{fig:explicit-mpc}).
+  The input bits were fixed at the preceding tick, so only one committee
+  per wire releases honest keys. The other committee's honest members
+  stay silent and unexposed. Up to the initial corruption threshold, the
+  adversary thus has at most $t$ shares of the other label.
+  The protocol never retries the garbling
+  on different inputs. After a stall the simulator continues to answer
+  reads, oracle queries and corruptions, including receiver keys and tapes
+  explaining ciphertexts already seen.
+\end{description}

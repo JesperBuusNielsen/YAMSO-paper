@@ -13,85 +13,99 @@
   exchange/.style={arrow,draw=yasoadv},
   appio/.style={arrow,draw=yasoapp},
   wire/.style={arrow,draw=yasores},
-  msg/.style={midway,above=.9pt,inner sep=.3pt,font=\footnotesize},
+  msg/.style={above=.9pt,inner sep=.3pt,font=\footnotesize},
   note/.style={font=\footnotesize,inner sep=0pt},
   title/.style={anchor=west,font=\small\bfseries,inner sep=0pt}]
 \def\leftedge{1.15}
 \def\rightedge{8.45}
 \def\outeredge{15.6}
+\def\dummyleft{7.18}
+\def\dummyright{7.71}
+\def\labelx{4.165}
+% Heights of the four adversarial messages at the environment in both panels.
+\def\ledgertickrow{5.47}
+\def\ledgerrequestrow{5.01}
+\def\ledgerreplyrow{4.54}
+\def\partytickrow{4.07}
 \newcommand{\envpanel}[1]{%
-  \node[title] at (0,5.75) {#1};
-  \draw[env] (0,-.10) rectangle (\leftedge,5.45);
-  \node[rotate=90,font=\small] at (.575,2.67) {Environment $\mathcal Z$};}
-\newcommand{\todest}[3]{\draw[#1] (\leftedge,#2) -- (\rightedge,#2)
-  node[msg]{#3};}
-\newcommand{\toenv}[3]{\draw[#1] (\rightedge,#2) -- (\leftedge,#2)
-  node[msg]{#3};}
+  \node[title] at (0,6.14) {#1};
+  \draw[env] (0,-.10) rectangle (\leftedge,5.84);
+  \node[rotate=90,font=\small] at (.575,2.87) {Environment $\mathcal Z$};}
+\newcommand{\todest}[3]{\draw[#1] (\leftedge,#2) -- (\rightedge,#2);
+  \node[msg] at (\labelx,#2) {#3};}
+\newcommand{\toenv}[3]{\draw[#1] (\rightedge,#2) -- (\leftedge,#2);
+  \node[msg] at (\labelx,#2) {#3};}
+\newcommand{\adversaryio}{%
+  \todest{exchange}{\ledgertickrow}{$\Tick()$ to the ledger}
+  \todest{exchange}{\ledgerrequestrow}{$\Register(\Class)$, $\Post(m)$ or $\Read()$}
+  \toenv{exchange}{\ledgerreplyrow}{$\pk$ or live $L$}
+  \todest{exchange}{\partytickrow}{$\Tick()$ to the backdoor of $P_{\pk}$}}
 \newcommand{\applicationio}{%
-  \toenv{appio}{1.58}{$\pid$ at registration}
-  \toenv{appio}{1.10}{$(s,F_s,\boldsymbol{\pid}_s)$ to an input provider}
-  \todest{appio}{.61}{$\Input(s,x)$ at that provider}
-  \toenv{appio}{.12}{$\ysec_{s,j}$ to its recipient}}
+  \toenv{appio}{1.70}{$\pid$ at registration}
+  \toenv{appio}{1.30}{$(s,F_s,\boldsymbol{\pid}_s)$ to an input provider}
+  \todest{appio}{.90}{$\Input(s,x)$ at that provider}
+  \toenv{appio}{.50}{$\ysec_{s,j}$ to its recipient}
+  \draw[appio,{Latex[length=1.8mm]}-{Latex[length=1.8mm]}]
+    (\leftedge,.10) -- (\rightedge,.10);
+  \node[msg] at (\labelx,.10) {$\Read()$ / published $(\ypub_i)_i$};}
 \envpanel{Real execution}
-\def\relayleft{1.72}
-\def\relayright{2.25}
-\draw[sim] (\relayleft,1.94) rectangle (\relayright,5.45);
-\node[rotate=90,font=\footnotesize] at (1.985,3.695) {Dummy adversary $\mathcal D$};
-\newcommand{\relayout}[2]{%
-  \draw[exchange] (\leftedge,#1) -- (\relayleft,#1);
-  \draw[exchange] (\relayright,#1) -- (\rightedge,#1) node[msg]{#2};}
-\newcommand{\relayin}[2]{%
-  \draw[exchange] (\rightedge,#1) -- (\relayright,#1) node[msg]{#2};
-  \draw[exchange] (\relayleft,#1) -- (\leftedge,#1);}
-\draw[entity,fill=yasores!3] (\rightedge,3.98) rectangle (\outeredge,5.45);
-\node at (12.02,4.90) {$\FLedger$};
-\node[note] at (12.02,4.42) {Public record $L$};
+\draw[sim] (\dummyleft,2.64) rectangle (\dummyright,5.84);
+\node[rotate=90,font=\footnotesize] at (7.445,4.24) {Dummy adversary $\mathcal D$};
+\draw[entity,fill=yasores!3] (\rightedge,4.38) rectangle (\outeredge,5.84);
+\node at (12.02,5.29) {$\FLedger$};
+\node[note] at (12.02,4.81) {Public record $L$};
 \draw[party] (\rightedge,-.10) rectangle (\outeredge,2.38);
 \node at (12.02,1.51) {$\Pi=(P_{\pk_1},\ldots,P_{\pk_\ell})$};
 \node[note] at (12.02,.91) {$P_{\pk_i}$ has identifier $\pk_i$ and receives $\sk_i$ privately.};
-\relayout{5.07}{$\Tick()$ to the ledger}
-\relayout{4.61}{$\Register(\Class)$ or $\Read()$ to the ledger}
-\relayin{4.14}{$\pk$ or live $L$}
-\relayout{2.09}{$\Tick()$ to the backdoor of $P_{\pk}$}
-\draw[wire] (8.85,3.98) -- (8.85,2.38);
-\node[note,anchor=west,align=left] at (9.02,3.17)
+\begin{scope}
+  \let\rightedge\dummyleft
+  \adversaryio
+\end{scope}
+\draw[exchange] (\dummyright,\ledgertickrow) -- (\rightedge,\ledgertickrow);
+\draw[exchange] (\dummyright,\ledgerrequestrow) -- (\rightedge,\ledgerrequestrow);
+\draw[exchange] (\rightedge,\ledgerreplyrow) -- (\dummyright,\ledgerreplyrow);
+\draw[exchange] (\dummyright,\partytickrow) -- (8.08,\partytickrow)
+  -- (8.08,2.09) -- (\rightedge,2.09);
+\draw[wire] (8.85,4.38) -- (8.85,2.38);
+\node[note,anchor=west,align=left] at (9.02,3.38)
   {$(\Class,\pk,\sk,\beta)$ at registration\\$L_r$ on $\Read()$};
-\draw[wire] (13.36,2.38) -- (13.36,3.98);
-\node[note,anchor=west,align=left] at (13.54,3.17)
+\draw[wire] (13.36,2.38) -- (13.36,4.38);
+\node[note,anchor=west,align=left] at (13.54,3.38)
   {$\Read()$\\$\Post(m)$};
 \applicationio
-\begin{scope}[yshift=-6.32cm]
+\begin{scope}[yshift=-6.71cm]
 \envpanel{Ideal execution}
-\draw[sim] (\rightedge,3.87) rectangle (\outeredge,5.45);
-\draw[copy] (8.78,4.71) rectangle (11.41,5.23);
-\draw[copy] (8.78,4.06) rectangle (11.41,4.58);
-\node[note] at (10.10,4.97) {$\FLedger$};
-\node[note] at (10.10,4.32) {$\Pi$};
-\node at (13.39,4.94) {Simulator $\mathcal S$};
-\node[note] at (13.39,4.40) {Ticks its simulated copies};
-\todest{exchange}{5.07}{$\Tick()$ and its addressee}
-\todest{exchange}{4.61}{$\Register(\Class)$ or $\Read()$ to the ledger}
-\toenv{exchange}{4.14}{$\pk$ or live $L$}
-\draw[party] (\rightedge,-.10) rectangle (\outeredge,2.00);
+\draw[sim] (\rightedge,3.91) rectangle (\outeredge,5.84);
+\draw[copy] (8.78,4.94) rectangle (11.41,5.60);
+\draw[copy] (8.78,4.10) rectangle (11.41,4.76);
+\node[note] at (10.10,5.27) {$\FLedger$};
+\node[note] at (10.10,4.43) {$\Pi$};
+\node at (13.39,5.27) {Simulator $\mathcal S$};
+\node[note] at (13.39,4.43) {Ticks its simulated copies};
+\adversaryio
+\draw[party] (\rightedge,-.10) rectangle (\outeredge,1.82);
 \node at (12.02,1.24) {$\FMPC[G,\PID]$};
 \node[note] at (12.02,.68) {Private state $\sigma_s$};
-\draw[wire] (8.85,3.87) -- (8.85,2.00);
-\node[note,anchor=west,align=left] at (9.02,2.92)
-  {$\Register(),\ \Announce()$\\$\Eval(),\ \Deliver(\pid)$};
-\draw[wire] (12.62,2.00) -- (12.62,3.87);
-\node[note,anchor=west,align=left] at (12.79,2.92)
-  {$(\pid,\PIDaux)$\\$(s,F_s,\boldsymbol{\pid}_s)$\\$(s,\pid,\xpub)$};
-\def\dummyleft{7.18}
-\def\dummyright{7.71}
+\draw[wire] (8.85,3.91) -- (8.85,1.82);
+\node[note,anchor=west,align=left] at (9.02,2.865)
+  {$\Register()$, $\Announce()$\\$\Eval()$, $\Publish()$\\$\Deliver(\pid)$};
+\draw[wire] (12.40,1.82) -- (12.40,3.91);
+\node[note,anchor=west,align=left] at (12.52,2.865)
+  {$(\pid,\PIDtrp)$, $\RoundNotice$\\
+   $(\CallerActivation,\pid)$\\$(s,\pid,\xpub)$\\
+   $(s,\xpub_s,\ypub_s)$\\
+   corrupt recipients' $\ysec_{s,j}$};
 \draw[party] (\dummyleft,-.18) rectangle (\dummyright,2.22);
 \node[rotate=90,font=\footnotesize] at (7.445,1.02) {Dummy parties};
 \begin{scope}
   \let\rightedge\dummyleft
   \applicationio
 \end{scope}
-\foreach \y in {1.58,1.10,.12}
+\foreach \y in {1.70,1.30,.50}
   \draw[appio] (\rightedge,\y) -- (\dummyright,\y);
-\draw[appio] (\dummyright,.61) -- (\rightedge,.61);
+\draw[appio] (\dummyright,.90) -- (\rightedge,.90);
+\draw[appio,{Latex[length=1.8mm]}-{Latex[length=1.8mm]}]
+  (\dummyright,.10) -- (\rightedge,.10);
 \end{scope}
 \end{tikzpicture}
 \endgroup

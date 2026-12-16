@@ -434,13 +434,13 @@ $\PKE$ (Section~\ref{sec:ind-cpa}) for state transfer.
 Public parameters are $s\geq1$ and the Boolean application circuit
 \[
   F_s:\bits^{\nu_{s-1}}\times
-       \prod_{a=1}^{g_s}\bits^{\ell_{s,a}}
-       \longrightarrow \bits^{\nu_s}\times\bits^{h_s}
+       \prod_{a=1}^{\NumInputRoles_s}\bits^{\ell_{s,a}}
+       \longrightarrow \bits^{\nu_s}\times\bits^{\NumOutputRoles_s}
        \times\bits^{\ell_s^{\mathsf{pub}}}.
 \]
 Here $\nu_{s-1},\nu_s$ are the old and new state lengths,
-$g_s$ is the number of input providers, $h_s$ the number of private output
-bits, and $\ell_s^{\mathsf{pub}}$ is the length of the public output
+$\NumInputRoles_s$ is the number of input providers, $\NumOutputRoles_s$ the number of private
+output recipients (one bit each), and $\ell_s^{\mathsf{pub}}$ is the length of the public output
 $\ypub_s$.  Initially $\nu_0=0$.  Empty input and output lists are allowed.
 Write $\kappa_{s,a}$ for the SNCE ciphertext length for
 $\ell_{s,a}$-bit inputs, and $\kappa_s^{\mathsf{state}}$ for the
@@ -455,7 +455,7 @@ parameters, and bracketed values occupy fixed constant-gate positions.
     Encoded secret parameters: the state-decryption key $\statesk_s$;
     input-decryption keys $\boldsymbol{\inputsk}_s=(\inputsk_{s,a})_a$
     and decryption tapes $\boldsymbol\delta_s=(\delta_{s,a})_a$;
-    output pads $\boldsymbol r_s\in\bits^{h_s}$; and state-encryption
+    output pads $\boldsymbol r_s\in\bits^{\NumOutputRoles_s}$; and state-encryption
     tape $\rho_s$.
 
     Define the Boolean circuit $C_s(c_{s-1},\InputRecords_s,\statepk_{s+1})$
@@ -468,7 +468,7 @@ parameters, and bracketed values occupy fixed constant-gate positions.
     fields in order, with providers in increasing index order, gives
     $\InputBits_s\in\bits^{m_s}$.
     The output wires encode $(c_s,\MaskedOutputs_s,\ypub_s)\in
-      \bits^{\kappa_s^{\mathsf{state}}}\times\bits^{h_s}
+      \bits^{\kappa_s^{\mathsf{state}}}\times\bits^{\NumOutputRoles_s}
       \times\bits^{\ell_s^{\mathsf{pub}}}$.
 
     \begin{enumerate}
@@ -533,9 +533,9 @@ Encoded public parameters:
   \item[Application roles.]
     The ordered input-provider list
     $\boldsymbol{\pid}^{\mathsf{in}}_s=
-      (\pid^{\mathsf{in}}_{s,a})_{a=1}^{g_s}$ and output-recipient list
+      (\pid^{\mathsf{in}}_{s,a})_{a=1}^{\NumInputRoles_s}$ and output-recipient list
     $\boldsymbol{\pid}^{\mathsf{out}}_s=
-      (\pid^{\mathsf{out}}_{s,j})_{j=1}^{h_s}$.
+      (\pid^{\mathsf{out}}_{s,j})_{j=1}^{\NumOutputRoles_s}$.
     Each pid is a registered tuple $(\ncek,\sigvk)$.
     Write $\ncek^{\mathsf{out}}_{s,j}$ for recipient $j$'s RNCE key.
   \item[Label committees.]
@@ -569,7 +569,7 @@ Section~\ref{sec:universal-samplers}.
       \item Choose independent uniform tapes $\delta_{s,a}$ for input
         decryption and $\rho_s$ for outgoing state encryption, of the
         lengths required by those algorithms.
-        Choose $\boldsymbol r_s\sample\bits^{h_s}$.
+        Choose $\boldsymbol r_s\sample\bits^{\NumOutputRoles_s}$.
         Construct the plaintext circuit using Figure~\ref{fig:round-circuit}
         and garble it:
         \[
@@ -581,7 +581,7 @@ Section~\ref{sec:universal-samplers}.
         \[
           \LabelPackets_s\sample\Labels.\Prepare(e_s,\boldsymbol{\pk}_s).
         \]
-      \item For each $j\in[h_s]$, independently encrypt the pad:
+      \item For each $j\in[\NumOutputRoles_s]$, independently encrypt the pad:
         \[
           \OutputPackets_{s,j}\sample
             \RNCE.\Enc(\ncek^{\mathsf{out}}_{s,j},
@@ -637,7 +637,7 @@ Parameter: committee size $n$.
   \item[$\Allocate(L_j,F_s,\Roles)$.]
     Input: a ledger snapshot at tick $j$; the next circuit $F_s$, where
     $s=|\Roles|+1$; and the ordered list $\Roles$ of earlier allocations.
-    Circuit $F_s$ specifies $g_s$ input providers and $h_s$ private output
+    Circuit $F_s$ specifies $\NumInputRoles_s$ input providers and $\NumOutputRoles_s$ private output
     recipients.  Let $m_s$ be the number of input wires of its augmented
     circuit in Figure~\ref{fig:round-circuit}.
     Output: $\Roles$, extended by this round's allocation if enough
@@ -645,12 +645,12 @@ Parameter: committee size $n$.
     \begin{enumerate}
       \item From the $\Register$ records in $L_j$, form the application
         and computation pid lists, each in registration order.  Remove
-        pids already allocated in $\Roles$.  If fewer than $g_s+h_s$
+        pids already allocated in $\Roles$.  If fewer than $\NumInputRoles_s+\NumOutputRoles_s$
         application pids or $n(1+2m_s)$ computation pids remain, return
         $\Roles$.
-      \item Take the first $g_s+h_s$ remaining application pids.  Their
-        first $g_s$ entries form $\boldsymbol{\pid}^{\mathsf{in}}_s$,
-        and the next $h_s$ form $\boldsymbol{\pid}^{\mathsf{out}}_s$,
+      \item Take the first $\NumInputRoles_s+\NumOutputRoles_s$ remaining application pids.  Their
+        first $\NumInputRoles_s$ entries form $\boldsymbol{\pid}^{\mathsf{in}}_s$,
+        and the next $\NumOutputRoles_s$ form $\boldsymbol{\pid}^{\mathsf{out}}_s$,
         following the input-provider and private-output-wire order in $F_s$.
       \item Take the first $n(1+2m_s)$ remaining computation pids.
         The first $n$ form $\boldsymbol{\pk}^{\mathsf{coin}}_s$.

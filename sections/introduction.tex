@@ -94,7 +94,7 @@ can cover the delay while the next batch is prepared.
 \paragraph{The ledger and corruption model.}
 In our model, we assume a synchronous public ledger. It supplies a setup string, generates
 key pairs at registration, and records public keys and messages.  Everyone sees the same
-record.  Each party may post at most once, and subsequent corruption
+record.  Each honest party posts at most once, and subsequent corruption
 cannot withdraw or overtake an honest posting.  Parties retain their
 secret state and randomness.
 

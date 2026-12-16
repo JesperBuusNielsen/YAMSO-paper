@@ -100,7 +100,7 @@ The command $\Proceed$ schedules the input window for the next tick.
 The simulator uses $\CommitInput$ to fix an honest provider's already
 selected input without learning its secret part, and $\CorruptInput$ to
 supply a corrupted provider's contribution.  At registration a generator $\PID$ samples the application pid
-and auxiliary information $\PIDaux$. The adversary receives both.
+and a registration trapdoor $\PIDtrp$. The adversary receives both.
 Section~\ref{sec:mpc-execution} defines these commands, and
 Section~\ref{sec:simulator} describes the simulation.
 

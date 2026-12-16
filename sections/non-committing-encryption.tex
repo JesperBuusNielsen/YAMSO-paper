@@ -29,10 +29,21 @@ $\widetilde c$. The key, ciphertext, and exposed tapes
 together are computationally indistinguishable from a real execution, uniformly over
 polynomially bounded public lengths (Appendix~\ref{app:nce}).
 
-For application inputs, $\SNCE$ denotes full NCE, which permits exposure
-of either or both tapes. For delivery, $\RNCE$ needs only the receiver's
-explanation~\cite{JareckiLysyanskaya2000AdaptiveThreshold}.
+We write $\SNCE$ for full NCE, which permits exposure of either or both
+tapes, and $\RNCE$ for receiver non-committing encryption, which requires
+only the receiver's explanation~\cite{JareckiLysyanskaya2000AdaptiveThreshold}.
 Brakerski et al.\
 \cite[full version, Theorems~23--24]{BrakerskiEtAl2020ConstantNCE}
 achieve ciphertext length $O(\ell)+\poly(\lambda)$ under their DDH or
 LWE assumptions.
+
+\paragraph{Public verification of a decryption key.}
+An encryption scheme can also provide a deterministic public test
+$\VerifySK(\pk,\sk')\in\{\top,\bot\}$. A key pair drawn by $\KeyGen$
+passes the test except with negligible probability. Even given both
+keys, an efficient adversary can find an accepted $\sk'$, a ciphertext
+$c$, and a tape $\delta$ on which
+$\Dec(\sk',c;\delta)\ne\Dec(\sk,c;\delta)$ only with negligible
+probability (Definition~\ref{def:verify-sk}).
+Lemma~\ref{lem:verifiable-rnce} adds this test to receiver non-committing
+encryption using a one-time signature.

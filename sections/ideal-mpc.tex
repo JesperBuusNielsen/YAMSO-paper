@@ -21,7 +21,7 @@ gives the task with explicit parties and adversarially scheduled evaluation and 
 Parameters: security parameter $\lambda$, session $\sid$, the reactive
 circuit rule $G$ and public-input bound $b_{\mathsf{pub}}(\lambda)$ of
 Section~\ref{sec:reactive-task}, and a PPT algorithm $\PID$ that samples
-an application identifier and auxiliary information.
+an application identifier and a registration trapdoor.
 
 Retain the clock count $r$, initially zero; the private state
 $\sigma=\epsilon$; an initially empty public history
@@ -37,18 +37,18 @@ Allocated pids remain reserved.  Execution uses Figure~\ref{fig:mpc-execution}.
 
 \begin{description}
   \item[$\Register()$ from the adversary.]
-    Sample $(\pid,\PIDaux)\sample\PID(1^\lambda)$. Reject a repeated pid.
+    Sample $(\pid,\PIDtrp)\sample\PID(1^\lambda)$. Reject a repeated pid.
     Otherwise append $\pid$ to the registry with an empty application
-    record and corruption flag false. Give $(\pid,\PIDaux)$ to the
+    record and corruption flag false. Give $(\pid,\PIDtrp)$ to the
     adversary and output $\pid$ to pid $\pid$.
 
   \item[$\Announce(s)$ from the adversary.]
     Require that $s$ is the next unannounced round and
     $(\xpub_i,\ypub_i)_{1\le i\le s-2}$ is available.
     Compute $F_s=G\bigl(s,(\xpub_i,\ypub_i)_{1\le i\le s-2}\bigr)$.
-    Require at least $g_s+h_s$ unallocated registered pids.
-    Assign the first $g_s$ to the input-provider vector
-    $\boldsymbol{\pid}^{\mathsf{in}}_s$ and the next $h_s$ to the
+    Require at least $\NumInputRoles_s+\NumOutputRoles_s$ unallocated registered pids.
+    Assign the first $\NumInputRoles_s$ to the input-provider vector
+    $\boldsymbol{\pid}^{\mathsf{in}}_s$ and the next $\NumOutputRoles_s$ to the
     output-recipient vector $\boldsymbol{\pid}^{\mathsf{out}}_s$,
     in registration order.  Reserve them and set $\ReadyTick_s=r+1$.
     Give $(s,F_s,\boldsymbol{\pid}_s,\ReadyTick_s)$ to the adversary.
@@ -95,9 +95,9 @@ the secret input vector:
   (\sigma_s,\ysec_s,\ypub_s)=F_s(\sigma_{s-1},\xsec_s).
 \]
 The history supplied to $G$ is empty for $s=1,2$.
-Initially $\sigma_0=\epsilon$.  The circuit has $g_s$ input providers,
-with secret-input lengths $\ell_{s,a}$, and $h_s$ private recipient
-output bits $\ysec_s$.  The value $\ypub_s$ is a single common public
+Initially $\sigma_0=\epsilon$.  The circuit has $\NumInputRoles_s$ input providers,
+with secret-input lengths $\ell_{s,a}$, and $\NumOutputRoles_s$ private output
+recipients, each receiving one bit of $\ysec_s$.  The value $\ypub_s$ is a single common public
 output string.  The description of $F_s$ specifies these lengths, its
 public-output length, and its incoming and outgoing state lengths.
 We require $G$ to produce valid circuits with compatible state lengths
@@ -137,13 +137,13 @@ $(0^{\ell_{s,a}},\epsilon)$.
     this entry's index.  Notify the adversary of $(\Input,\pid,j,\bot)$.
 
   \item[$\CommitInput(s,a)$ from the adversary.]
-    Require that $s$ has started, $a\in[g_s]$, $r=\InputStart_s$,
+    Require that $s$ has started, $a\in[\NumInputRoles_s]$, $r=\InputStart_s$,
     $\pid^{\mathsf{in}}_{s,a}$ honest,
     $\ChosenInput_{s,a}\ne\bot$, and $\CommittedInput_{s,a}=\bot$.
     Set $\CommittedInput_{s,a}=\ChosenInput_{s,a}$.
 
   \item[$\CorruptInput(s,a,x)$ from the adversary.]
-    Require that $s$ has started, $a\in[g_s]$, $r=\InputStart_s$,
+    Require that $s$ has started, $a\in[\NumInputRoles_s]$, $r=\InputStart_s$,
     $\pid^{\mathsf{in}}_{s,a}$ corrupt,
     $x\in\mathcal X_{s,a}$, and $\CommittedInput_{s,a}=\bot$.
     Set $\CommittedInput_{s,a}=x$.
@@ -215,7 +215,7 @@ the encrypted state to the following garbled round.
 Figures~\ref{fig:mpc-registration} and~\ref{fig:mpc-execution} together
 define $\FMPC[G,\PID]$.  All messages carry the session identifier $\sid$.
 Figure~\ref{fig:model-simulation} shows the registration reply
-$(\pid,\PIDaux)$ on the adversarial interface. The realization below
+$(\pid,\PIDtrp)$ on the adversarial interface. The realization below
 specifies $\PID$ for our protocol.
 
 The adversary chooses when to announce each round and when to proceed.
@@ -245,13 +245,13 @@ Sample $(\widetilde{\ncek},\widetilde c,\tau)\sample\SimNCE(1^\lambda)$
 at delivery-message length $\ell_{\mathsf{del}}$.
 Independently draw a uniform signing-key generation tape $\rho_{\mathsf{sig}}$
 and compute $(\sigvk,\sigsk)\gets\SigGen(1^\lambda;\rho_{\mathsf{sig}})$.
-Return $(\pid,\PIDaux)$, where
+Return $(\pid,\PIDtrp)$, where
 \[
   \pid=(\widetilde{\ncek},\sigvk),\qquad
-  \PIDaux=(\widetilde c,\tau,\sigsk,\rho_{\mathsf{sig}}).
+  \PIDtrp=(\widetilde c,\tau,\sigsk,\rho_{\mathsf{sig}}).
 \]
 The pid has the application-key format of Figure~\ref{fig:protocol-steps}.
-The auxiliary information lets the simulator prepare a delivery to that
+The registration trapdoor lets the simulator prepare a delivery to that
 same pid and explain it if the party is corrupted.
 
 \begin{theorem}[Ongoing MPC in the YASO model]

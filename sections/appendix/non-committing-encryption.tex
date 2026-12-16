@@ -117,3 +117,95 @@ merely satisfy these equations.  Decrypting $\widetilde c$ with the
 explained secret key and fresh coins recovers $m$ except with negligible
 probability.  Explained tapes describe honest computations; they need
 not be the tapes actually used internally by the simulator.
+
+\begin{definition}[Public verification of decryption keys]
+\label{def:verify-sk}
+Let $\VerifySK$ be a deterministic polynomial-time algorithm that rejects
+inputs of incorrect key length. A pair $(\pk,\sk)\sample\KeyGen(1^\lambda)$
+must satisfy $\VerifySK(\pk,\sk)=\top$ except with negligible probability.
+In the verification game, draw $(\pk,\sk)\sample\KeyGen(1^\lambda)$
+and give $(1^\lambda,\ell,\pk,\sk)$ to the adversary.
+\begin{description}
+  \item[$\ClaimKey(\sk',c,\delta)$.] Terminate. The adversary wins if
+  $\delta$ is a decryption tape of the prescribed length and
+  \[
+     \VerifySK(\pk,\sk')=\top
+     \quad\text{and}\quad
+     \Dec(\sk,c;\delta)\ne\Dec(\sk',c;\delta).
+  \]
+\end{description}
+Every efficient adversary must win with negligible probability, uniformly
+over polynomially bounded public message lengths. The adversary may
+submit a malformed ciphertext. Using the same tape for both decryptions
+makes a difference in their outputs a test of the two keys.
+\end{definition}
+
+\begin{lemma}
+\label{lem:verifiable-rnce}
+An RNCE scheme with tape exposure and a one-time unforgeable signature
+scheme yield an RNCE scheme with tape exposure and public verification of
+decryption keys. The construction is black-box and uses no additional oracle.
+\end{lemma}
+\begin{proof}
+Write $(\KeyGen_0,\Enc_0,\Dec_0)$ for the encryption scheme. Use
+unambiguous tuple encodings padded to their prescribed lengths.
+\begin{description}
+  \item[$\KeyGen(1^\lambda)$.] Independently draw
+  $(p,d)\sample\KeyGen_0(1^\lambda)$ and $(v,a)\sample\SigGen(1^\lambda)$.
+  Draw $\sig\sample\Sign(a,\langle p,d\rangle)$ and return
+  $(\pk,\sk)=((p,v),(d,\sig))$.
+  \item[$\Enc$, $\Dec$, $\VerifySK$.] Set
+  \[
+  \begin{aligned}
+    \Enc((p,v),m;\rho_S)&=\Enc_0(p,m;\rho_S),\\
+    \Dec((d,\sig),c;\delta)&=\Dec_0(d,c;\delta),\\
+    \VerifySK((p,v),(d',\sig'))&=\Verify(v,\langle p,d'\rangle,\sig').
+  \end{aligned}
+  \]
+  Reject malformed key encodings.
+\end{description}
+Encryption correctness follows from the original scheme and an honestly
+generated key verifies by signature correctness. To reduce a winning
+$\ClaimKey$ to one-time unforgeability (Definition~\ref{def:one-time-signatures}),
+obtain $v$ from $\GetVerificationKey()$, generate $(p,d)$, and call
+$\SignMessage(\langle p,d\rangle)$. Give the resulting public and secret
+keys to the adversary. If its accepted key $(d',\sig')$ decrypts differently
+on its submitted $(c,\delta)$, then $d'\ne d$. Return
+$\Forge(\langle p,d'\rangle,\sig')$. This uses the single signing query
+allowed in the game and forges on a fresh message.
+
+For receiver non-committing security, run the base experiment of
+Definition~\ref{def:receiver-nce}. On $\GetPublicKey()$, obtain $p$,
+generate $(v,a)$ independently and return $(p,v)$. Forward
+$\EncryptMessage(m)$ and return its ciphertext. On $\CorruptReceiver()$,
+receive $(d,\rho_R)$ and replay $\KeyGen_0(1^\lambda;\rho_R)$ to obtain
+the public key $p'$ on that tape. Sign $\langle p',d\rangle$ with fresh
+coins and return $(d,\sig)$ together with the concatenated tapes of
+$\KeyGen_0$, $\SigGen$ and $\Sign$.
+In the real game $p'=p$, and signing at this point gives the same joint
+distribution as signing during key generation, since the signing coins are independent
+and only $v$ was used in the meantime. In the ideal game these are exactly the tapes of a
+simulator that retains its signing pair at $\SimNCE$ and signs the key
+regenerated from the base receiver's explanation at $\ExplainNCE$.
+The reduction makes only the public-key, encryption and receiver
+corruption calls of the base game and relays the adversary's final bit.
+\end{proof}
+
+\paragraph{Before the receiver releases its key.}
+For a message space containing two distinct equal-length messages,
+IND-CPA security and Definition~\ref{def:verify-sk} imply that an
+efficient algorithm given $\pk$ alone produces an accepted key only
+with negligible probability. To see this, run the algorithm on the
+challenge public key. If its candidate fails $\VerifySK$, guess a
+uniform bit. Otherwise decrypt a challenge between the two messages
+with the candidate and a fresh tape $\delta$, and guess the bit of the
+recovered message (guess uniformly on any other result).
+Except with negligible probability an accepted candidate gives the same
+decryption as $\sk$: a reduction given $(\pk,\sk)$ can itself encrypt
+the randomly selected challenge message and submit the candidate,
+ciphertext and tape to $\ClaimKey$. By correctness the genuine key
+recovers that message. Thus a non-negligible probability of producing
+an accepted key gives a non-negligible guessing advantage.
+For RNCE, indistinguishability of these challenge encryptions already
+follows by using $\GetPublicKey()$ and $\EncryptMessage$ without a
+corruption call: the ideal ciphertext was fixed before the choice of message.

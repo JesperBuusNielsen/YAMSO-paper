@@ -1,0 +1,598 @@
+\section{Construction (NEW)}
+\label{sec:construction-new}
+
+We construct a YASO protocol for the ongoing MPC task of
+Section~\ref{sec:new-mpc}. To evaluate the application circuit $F_s$ in
+I/O round $s$, the parties use a garbled circuit that decrypts the incoming
+state and the providers' inputs, evaluates $F_s$, and encrypts the new
+state for the next round. The ledger supplies the public sampler
+parameters $U$. The parties derive from the ledger a circuit
+$\SampleCircuit_s$ describing the distribution of the garbling, the
+round's public keys, and the ciphertexts for the participants. With
+the universal sampler's public random oracle $H$, they all obtain the same sample
+\[
+  \GarbledRound_s=\Sample^H(U,\SampleCircuit_s).
+\]
+We first specify how to sample the garbled round and recover the
+input encoding needed to evaluate it. We then give the setup algorithms run by the ledger and the
+code that a registered party runs on its own turn.
+
+\subsection{Conditional release}
+\label{sec:construction-new-escr}
+
+Consider one input wire $w$ carrying a bit of a provider's ciphertext.
+When the garbling is prepared, either label $L_{w,0}$ or $L_{w,1}$
+might be needed. For each $b\in\bits$, the sampling circuit shares
+$\langle\GarbleAux,L_{w,b}\rangle$ among a separate committee of $n$
+computation parties and encrypts each share under its member's public
+key. Here $\GarbleAux$ is the common string in a garbled input encoding
+(Section~\ref{sec:garbling}). When the ciphertext fixes the bit on $w$,
+each honest member $i$ of the selected committee posts its decryption
+key $\sk_i$. Using the member's registered public key $\pk_i$, readers
+check $\VerifySK(\pk_i,\sk_i)=\top$ (Definition~\ref{def:verify-sk}).
+They decrypt the corresponding shares with the verified keys and recover
+the label together with $\GarbleAux$. Doing this for every input wire of the garbled circuit gives
+everyone the encoding needed to evaluate the garbling. The honest
+members of the other committee stay silent. Computation parties never
+announce their pids to their callers, so these members remain unexposed.
+If at most $t$ members of that committee were initially corrupt, their
+keys reveal at most $t$ shares. By the privacy of the sharing, those
+shares alone give no information about the shared value.
+
+We call this procedure \emph{encrypted sharing with conditional
+release} ($\ESCR$). A separate sampling circuit uses it to distribute
+the nonce $Q_s$ needed to sample the round's garbling. Its committee
+releases $Q_s$ once all other public fields of $\SampleCircuit_s$ are fixed.
+In each use, the sampling circuit returns the ciphertexts produced by
+$\ESCR.\Prepare$ as part of the public sample. All parties derive the sampling circuit
+from the ledger and run the public sampler on it to obtain the same
+ciphertexts. Each honest committee member uses the ledger to determine
+whether to release its key.
+
+\begin{definition}[Encrypted sharing with conditional release]
+\label{def:construction-new-escr}
+Use $(\Share,\Reconstruct)$ with threshold $0\le t<n/2$ for $n$ recipients, secret space
+$\mathcal M$, and share space $\mathcal S$ as in
+Section~\ref{sec:secret-sharing}. Fix an efficiently encodable and
+decodable padded representation
+$\eta\colon\mathcal S\to\bits^{\ell_{\mathsf{del}}}$, where
+$\ell_{\mathsf{del}}\ge1$ is the public message length for $\RNCE$
+(Section~\ref{sec:nce}). Write $\eta^{-1}(z)=\bot$ if $z=\bot$ or $z$
+is outside the image of $\eta$.
+\begin{description}
+  \item[$\ESCR.\Prepare(v,\boldsymbol{\pk})$.]
+    Given $v\in\mathcal M$ and an ordered vector
+    $\boldsymbol{\pk}=(\pk_i)_{i\in[n]}$ of $\RNCE$ public keys, sample
+    \[
+      (v_1,\ldots,v_n)\sample\Share(v),\qquad
+      c_i\sample\RNCE.\Enc(\pk_i,\eta(v_i))\quad(i\in[n]).
+    \]
+    Use independent coins for the sharing and each encryption.
+    Return $\boldsymbol c=(c_1,\ldots,c_n)$.
+
+  \item[$\ESCR.\Recover(\boldsymbol c,\widehat{\boldsymbol{\sk}})$.]
+    Given $\boldsymbol c\in(\bits^*)^n$ and
+    $\widehat{\boldsymbol{\sk}}\in(\bits^*\cup\{\bot\})^n$, compute
+    one candidate share for each $i\in[n]$. If $\widehat{\sk}_i=\bot$
+    or either string has the wrong length for $\RNCE$, set
+    $\widehat v_i=\bot$. Otherwise compute
+    \[
+      \widehat v_i\gets\eta^{-1}\bigl(\RNCE.\Dec(\widehat{\sk}_i,c_i)\bigr).
+    \]
+    Return $\Reconstruct(\widehat v_1,\ldots,\widehat v_n)
+    \in\mathcal M\cup\{\bot\}$.
+\end{description}
+\end{definition}
+
+A release supplies $\ESCR.\Recover$ with the verified decryption keys in
+committee order, using $\bot$ when no posted key verifies for a member.
+For honestly prepared packets, key verification and decryption correctness
+give the member's share at each verified position except with negligible
+probability. If at most $t$ positions are missing, reconstruction gives $v$.
+
+\subsection{A shared nonce}
+\label{sec:new-coin}
+
+The parties need a nonce that becomes public after the description of
+the round has been fixed in every other respect. They can already
+prepare the ciphertexts that hold it as soon as they know its
+committee. They use two universal samples per I/O round. The first description specifies a distribution of encrypted
+shares of a random nonce. The recovered nonce enters the description
+for the second sample, the garbled round. A party trying to sample the final description before the other fields
+are fixed would have to guess the nonce.
+
+\begin{definition}[Shared nonce]
+Fix an efficiently computable and decodable injection $\iota:\bits^\lambda\to\mathcal M$.
+Extend $\iota^{-1}$ by $\bot$ on $\bot$ and on strings outside its image.
+\begin{description}
+  \item[$\Coin.\Prepare(U,\boldsymbol{\pk})$.]
+  Encode the ordered registration keys $\boldsymbol{\pk}=(\pk_i)_{i\in[n]}$
+  in a fixed block of constant gates in the padded circuit
+  \[
+    \CoinCircuit_{\boldsymbol{\pk}}(q,\rho)
+       =\ESCR.\Prepare(\iota(q),\boldsymbol{\pk};\rho).
+  \]
+  Its first $\lambda$ random input bits supply $q$ and the remaining
+  tape supplies the coins $\rho$ of $\ESCR.\Prepare$. Return
+  \[
+       \boldsymbol c\gets\Sample^H(U,\CoinCircuit_{\boldsymbol{\pk}}).
+  \]
+  \item[$\Coin.\Recover(\boldsymbol c,\widehat{\boldsymbol{\sk}})$.]
+  On the same input types as $\ESCR.\Recover$, return
+  $\iota^{-1}(\ESCR.\Recover(\boldsymbol c,\widehat{\boldsymbol{\sk}}))$.
+\end{description}
+\end{definition}
+
+Every party that supplies the same ordered public keys obtains the same
+ciphertexts. In the nonce-release round all honest members of its committee
+post their decryption keys. Readers verify the keys in the next ledger
+snapshot and pass them to $\Coin.\Recover$.
+
+\subsection{Releasing a garbled input encoding}
+\label{sec:new-labels}
+
+Suppose a garbling has $m$ input wires. The bit string to be encoded
+will be public, but some of its bits, such as a provider's ciphertext,
+are chosen after the garbling is known. The sampling circuit prepares
+both choices for each wire. Once the parties know the string $x$, they
+need just the committees for $(w,x_w)$, one per wire, to recover
+$\Encode(e,x)$ of Section~\ref{sec:garbling}.
+
+\begin{definition}[Garbled input labels]
+Let $m\ge1$. Use an efficiently computable and decodable, injective
+padded representation $\langle a,L\rangle\in\mathcal M$ for a common
+encoding string and one label.
+\begin{description}
+  \item[$\Labels.\Prepare(e,\boldsymbol{\pk})$.]
+  Read $\GarbleAux$ and $(L_{w,0},L_{w,1})_{w\in[m]}$ from the
+  projective encoding key $e$. The input array
+  $\boldsymbol{\pk}=(\boldsymbol{\pk}_{w,b})_{w\in[m],\,b\in\bits}$
+  supplies an ordered vector of $n$ $\RNCE$ public keys for each wire $w$ and bit $b$.
+  Independently sample and return the array
+  \[
+    \boldsymbol c_{w,b}\sample
+      \ESCR.\Prepare(\langle\GarbleAux,L_{w,b}\rangle,\boldsymbol{\pk}_{w,b})
+      \qquad(w\in[m],\ b\in\bits).
+  \]
+  \item[$\Labels.\Recover(x,\boldsymbol c,\widehat{\boldsymbol{\sk}})$.]
+  Given $x\in\bits^m$, the ciphertext array, and, for each wire $w$, a vector
+  $\widehat{\boldsymbol{\sk}}_w\in(\bits^*\cup\{\bot\})^n$ for committee $(w,x_w)$, decode
+  \[
+    (a_w,\widehat L_w)\gets
+    \operatorname{decode}\bigl(\ESCR.\Recover(\boldsymbol c_{w,x_w},
+                                   \widehat{\boldsymbol{\sk}}_w)\bigr).
+  \]
+  Return $\bot$ on any recovery or decoding failure, or if the $a_w$
+  differ. Otherwise return $(a_1,\widehat L_1,\ldots,\widehat L_m)$.
+\end{description}
+\end{definition}
+
+\subsection{Signed encrypted inputs}
+\label{sec:new-inputs}
+
+Provider $a$ contributes $x=(\xsec,\xpub)$ to I/O round $s$. Its
+public string helps select later application circuits. Its secret
+string must reach $F_s$ inside the garbling. The sample therefore
+publishes an encryption key $\inputpk_{s,a}$ and embeds the matching
+decryption key in the circuit. With its registration signing key,
+the provider signs the public input and
+ciphertext together, binding both to this particular garbling. Write
+$\SNCE$ for full NCE as used for these inputs (Section~\ref{sec:nce}).
+
+\begin{definition}[Signed encrypted input]
+Let $\ell=\ell_{s,a}$, let $\kappa$ be the corresponding $\SNCE$
+ciphertext length, and write $\ctx=(\sid,s,a,\SampleCircuit_s)$.
+Use fixed unambiguous tuple encodings and put
+\[
+  \InputRecord(\ctx,\xpub,c)
+   =\langle\InputRecord,\sid,s,a,\SampleCircuit_s,\xpub,c\rangle .
+\]
+\begin{description}
+  \item[$\Inputs.\Prepare(\inputpk,\sigsk,\ctx,x)$.]
+  On $x\in\mathcal X_{s,a}$, sample $c\sample\SNCE.\Enc(\inputpk,\xsec)$.
+  Set $q=\InputRecord(\ctx,\xpub,c)$, sample $\sig\sample\Sign(\sigsk,q)$
+  with fresh coins, and return the encoded pair $(q,\sig)$.
+  \item[$\Inputs.\CheckRecord(\sigvk,\ctx,R)$.]
+  Given one string $R$, return $(1\mathbin\|c,\xpub)$ if it decodes as
+  $(q,\sig)$ with
+  \[
+  \begin{aligned}
+     q&=\InputRecord(\ctx,\xpub,c), & \Verify(\sigvk,q,\sig)&=\top,\\
+     c&\in\bits^\kappa, & \xpub&\in\bits^{\le b_{\mathsf{pub}}(\lambda)} .
+  \end{aligned}
+  \]
+  Otherwise return $\bot$.
+\end{description}
+\end{definition}
+
+The leading bit records whether a signed input was accepted. In the
+absence of an accepted record the parties use $(0\mathbin\|0^\kappa,\epsilon)$.
+The leading bit lets the circuit select the default secret input
+without having to decrypt $0^\kappa$. If an accepted record carries an undecryptable ciphertext, the round
+circuit uses $0^{\ell_{s,a}}$ as provider $a$'s secret input.
+The signed public input still counts.
+
+\subsection{The plaintext round circuit}
+\label{sec:new-round-circuit}
+
+The state passes from one garbling to the next as an ordinary ciphertext.
+For $s>1$, the circuit for round $s$ has $\statesk_s$ hardcoded and uses it
+to decrypt the state ciphertext $c_{s-1}$ from round $s-1$.
+The parties can prepare the garbled circuit for round $s$ before they know
+$\statepk_{s+1}$. The sample for round $s+1$ supplies this public key
+alongside its garbled circuit. The parties give the key to the circuit
+for round $s$ on input wires so it can encrypt the outgoing state.
+The other input wires carry $c_{s-1}$
+and each provider's acceptance bit and ciphertext.
+
+Write $\nu_s$ for the outgoing state length, with $\nu_0=0$.
+Let $d_{s,j}$ denote the number of private output bits addressed to
+recipient $j$. Thus the public layout is
+\[
+  \begin{aligned}
+    F_s:\quad \bits^{\nu_{s-1}}\times\prod_{a=1}^{\NumInputRoles_s}\bits^{\ell_{s,a}}
+      &\longrightarrow \bits^{\nu_s}\times\prod_{j=1}^{\NumOutputRoles_s}\bits^{d_{s,j}}
+                            \times\bits^{\ell_s^{\mathsf{pub}}},\\
+    (\sigma_{s-1},(u_a)_{a\in[\NumInputRoles_s]})
+      &\longmapsto (\sigma_s,(\ysec_{s,j})_{j\in[\NumOutputRoles_s]},\ypub_s).
+  \end{aligned}
+\]
+A recipient of one wire has $d_{s,j}=1$. Use $\PKE$ of
+Section~\ref{sec:ind-cpa} for the state. For a $\nu_s$-bit state,
+the Boolean circuit for $\PKE.\Enc$ has $\kappa_s^{\mathsf{state}}$
+ciphertext output wires. Write $\kappa_{s,a}$ for the input ciphertext
+length at $\ell_{s,a}$.
+
+Everyone can evaluate the garbled circuit, but only recipient $j$ should
+learn $\ysec_{s,j}$. The sampling circuit of Section~\ref{sec:new-round-sample}
+chooses a fresh uniform pad $r_{s,j}\in\bits^{d_{s,j}}$ for each recipient,
+hardcodes it in the round circuit, and includes an encryption of the pad
+under $j$'s delivery key in the public sample. Evaluation reveals
+$\ysec_{s,j}\oplus r_{s,j}$. Recipient $j$ decrypts the pad and XORs it
+with this value to recover $\ysec_{s,j}$.
+
+\begin{definition}[Plaintext circuit for I/O round $s$]
+Given the constants in brackets, the algorithm returns the circuit
+\[
+ C_s\gets\RoundCircuit_s[\statesk_s,\boldsymbol{\inputsk}_s,\boldsymbol\delta_s,
+                       \boldsymbol r_s,\rho_s].
+\]
+Its inputs on evaluation are $(c_{s-1},(z_{s,a})_{a\in[\NumInputRoles_s]},\statepk_{s+1})$. Here $\statesk_s$ opens the incoming state, $\inputsk_{s,a}$ and
+$\delta_{s,a}$ are the key and tape for decrypting provider $a$'s
+ciphertext, $r_{s,j}\in\bits^{d_{s,j}}$ is recipient $j$'s pad, and
+$\rho_s$ is the tape for encrypting the outgoing state. These private
+constants occupy fixed gate positions. The wiring is determined by $s$, $F_s$, and the public
+lengths. The incoming ciphertext has the prescribed state-ciphertext
+length for $s>1$, and $c_0=\epsilon$. Each $z_{s,a}=b_a\mathbin\|c_a$
+has $1+\kappa_{s,a}$ bits. The successor key uses the fixed, nonempty
+public-key encoding for messages of length $\nu_s$. Write $m_s$ for
+the total length of these three inputs in the displayed order.
+
+\begin{description}
+  \item[Open the incoming state.]
+  For $s=1$, set $\sigma_0=\epsilon$. For $s>1$ compute
+  $\sigma_{s-1}\gets\PKE.\Dec(\statesk_s,c_{s-1})$. If
+  $\sigma_{s-1}\notin\bits^{\nu_{s-1}}$, output zero on every output wire and halt.
+  \item[Open the provider inputs.]
+  For each $a\in[\NumInputRoles_s]$ set $u_a=0^{\ell_{s,a}}$. If $b_a=1$, compute
+  $v\gets\SNCE.\Dec(\inputsk_{s,a},c_a;\delta_{s,a})$ and set $u_a=v$
+  if $v\in\bits^{\ell_{s,a}}$.
+  \item[Evaluate and encode the results.]
+  Compute
+  \[
+     (\sigma_s,\ysec_s,\ypub_s)\gets F_s(\sigma_{s-1},(u_a)_{a\in[\NumInputRoles_s]}),\qquad
+     c_s\gets\PKE.\Enc(\statepk_{s+1},\sigma_s;\rho_s).
+  \]
+  Output
+  \[
+    (c_s,\MaskedOutputs_s,\ypub_s),\qquad
+    (\MaskedOutputs_s)_j=\ysec_{s,j}\oplus r_{s,j}\quad(j\in[\NumOutputRoles_s]).
+  \]
+\end{description}
+\end{definition}
+
+Fixing the tapes makes the circuit deterministic even when input
+decryption uses randomness. The public provider strings
+$\xpub_s$ pass directly into the history for $G$.
+
+\subsection{Sampling a garbled round}
+\label{sec:new-round-sample}
+
+Two sets of keys meet here. The parties already know the registered
+keys of the input providers, output recipients, and label committees.
+The sampling circuit generates the keys with which this garbling
+receives the incoming state and the providers' inputs. It publishes
+those public keys alongside the garbling. Only the garbled circuit
+needs the matching decryption keys.
+
+\begin{definition}[Sampling circuit for I/O round $s$]
+Its public parameters are the session $\sid$, round index $s$, nonce
+$Q_s$, application circuit $F_s$, the ordered provider and recipient
+pids $\boldsymbol{\pid}_s=(\boldsymbol{\pid}^{\mathsf{in}}_s,
+\boldsymbol{\pid}^{\mathsf{out}}_s)$, and the array of label-committee
+keys $\boldsymbol{\pk}_s=(\boldsymbol{\pk}_{s,w,b})_{w\in[m_s],b\in\bits}$.
+An application pid has the form $(\ncek,\sigvk)$, a delivery key for
+$\RNCE$ and a signature verification key. Thus
+$\ncek^{\mathsf{out}}_{s,j}$ is the delivery key in recipient $j$'s pid.
+Choose the fixed delivery-message length $\ell_{\mathsf{del}}$ to fit
+both an encoded committee share and any one recipient's pad under the
+task's public bounds. Write
+$\PadToDelivery_d(v)=v\mathbin\|0^{\ell_{\mathsf{del}}-d}$ for $v\in\bits^d$.
+
+\begin{description}
+  \item[{$\SampleCircuit_s[\sid,Q_s,F_s,\boldsymbol{\pid}_s,\boldsymbol{\pk}_s](\omega)$.}]
+  Encode all public parameters in a designated block of constant gates.
+  Use the padding of Section~\ref{sec:universal-samplers} and disjoint
+  portions of the uniform input tape $\omega$ for the draws below,
+  including draws in called algorithms, in the indicated and increasing
+  index orders.
+  \begin{enumerate}
+    \item \RoundStateKeyDraw For $a\in[\NumInputRoles_s]$, sample
+    $(\inputpk_{s,a},\inputsk_{s,a})\sample\SNCE.\KeyGen(1^\lambda)$
+    for secret-input length $\ell_{s,a}$.
+    \item Sample independent uniform decryption tapes $\delta_{s,a}$,
+    a state-encryption tape $\rho_s$ and pads $r_{s,j}\in\bits^{d_{s,j}}$.
+    Form and garble the circuit
+    \[
+     C_s\gets\RoundCircuit_s[\statesk_s,\boldsymbol{\inputsk}_s,
+                \boldsymbol\delta_s,\boldsymbol r_s,\rho_s],
+     \qquad (\GC_s,e_s)\sample\Garble(1^\lambda,C_s).
+    \]
+    \item Sample $\LabelPackets_s\sample\Labels.\Prepare(e_s,\boldsymbol{\pk}_s)$.
+    For each $j\in[\NumOutputRoles_s]$ sample one ciphertext
+    \[
+      \OutputPackets_{s,j}\sample\RNCE.\Enc
+      \bigl(\ncek^{\mathsf{out}}_{s,j},\PadToDelivery_{d_{s,j}}(r_{s,j})\bigr).
+    \]
+    \item Return $\RoundSampleTuple$.
+  \end{enumerate}
+\end{description}
+\end{definition}
+
+The parties use the exact encoding of the instantiated circuit as
+$\SampleCircuit_s$ in $\GarbledRound_s=\Sample^H(U,\SampleCircuit_s)$.
+Changing even one recipient key changes the description supplied to the
+sampler. An adversary that substitutes its own delivery key therefore gets
+a garbling with fresh input-encryption keys, so it cannot redirect an honest
+recipient's output by replaying the providers' ciphertexts from the ledger.
+When recovering input labels, the parties take the ciphertexts
+from the sample for the description fixed by their common ledger snapshot.
+
+\subsection{Ledger parameters}
+\label{sec:new-construction-setup}
+
+Figure~\ref{fig:new-ledger-parameters} gives the two algorithms that
+$\Pi$ supplies to $\FLedger[\CRS,\Gen,p]$. The ledger runs $\CRS$
+at initialization and $\Gen$ on each registration
+(Figure~\ref{fig:explicit-ledger}). Fix the schemes above, a task rule $G$
+and its public bounds, including sampler bounds for a single description,
+tape and output. For a constant $0\le p<1/2$ use committee size
+$n=2\lambda+1$ and sharing threshold $t=\lambda$.
+
+\begin{figure}[!htbp]
+\centering\fbox{\begin{minipage}{0.95\textwidth}\small
+\textbf{Ledger parameters of $\Pi$.}
+Use disjoint public-key encodings for the two classes and an $\RNCE$
+scheme with secret-key verification (Definition~\ref{def:verify-sk})
+for delivery-message length $\ell_{\mathsf{del}}$.
+\begin{description}
+  \item[$\CRS(1^\lambda)$.]
+    Sample $U\sample\Setup^H(1^\lambda)$ and return $\crs=(U)$.
+  \item[$\Gen(1^\lambda,\crs,\Class)$.]
+    Draw $(\ncek,\sk^{\mathsf{del}})\sample\RNCE.\KeyGen(1^\lambda)$.
+    If $\Class=\Computation$, return $(\ncek,\sk^{\mathsf{del}})$.
+    If $\Class=\Application$, draw $(\sigvk,\sigsk)\sample\SigGen(1^\lambda)$
+    and return $((\ncek,\sigvk),(\sk^{\mathsf{del}},\sigsk))$.
+\end{description}
+\end{minipage}}
+\caption{Setup and key generation for $\FLedger$.}
+\label{fig:new-ledger-parameters}
+\end{figure}
+
+The registration entry gives everyone the public key. The party $P_{\pk}$
+receives the corresponding secret key.
+
+\subsection{How a party reads the round from the ledger}
+\label{sec:new-public-steps}
+
+An application party needs to know when to announce a circuit or post
+an input. A computation party needs to know whether its committee
+should release its keys. Both call $\FLedger.\Read()$ and run
+$\PublicData^H(L_r)$ of Figure~\ref{fig:new-public-data} on the returned
+prefix. A newly registered party can start at the initial tick.
+A party that has already processed a prefix can continue from there.
+
+At each tick the parties first use the preceding round's postings.
+When label release for $s$ reveals $\ypub_s$, the parties can use
+that output to determine $F_{s+2}$ and assign its roles at the same tick.
+The parties allocate keys in registration order. Once a key has been
+assigned to a role, the parties never assign it to another, even if its
+holder stayed silent. A later release of that key would open the
+member's earlier share. The nonce committee for $s+1$ speaks before the input
+round for $s$, so the garbling for $s+1$ can be sampled and supply the
+public key for the outgoing state of $s$.
+
+\begin{figure}[!htbp]
+\centering\fbox{\begin{minipage}{0.95\textwidth}\small
+\textbf{The public calculation $\PublicData^H(L_r)$ of party $P_{\pk}$.}
+Read $(\sid,U)$ from the initial $\Setup$ record of $L_r$. Start with
+no assignments, $c_0=\epsilon$, and the following sequence of phases:
+\[
+  \CoinPhase(1),\quad
+  \bigl(\CoinPhase(s+1),\ \InputPhase(s),\ \LabelPhase(s),\ \OutputPhase(s)\bigr)_{s\ge1}.
+\]
+For each prefix $L_k$ ending at tick $k=0,\ldots,r$, execute the three
+steps in order.
+\begin{description}
+  \item[Complete the preceding phase.] Skip this step at $k=0$.
+    Read the entries $(\Message,R)$ between ticks $k-1$ and $k$ in ledger order.
+    For an ordered committee $\boldsymbol{\pk}$, entry $i$ of
+    $\PostedKeys_{k-1}(\boldsymbol{\pk})$ is the first payload $R$ with
+    $\VerifySK(\pk_i,R)=\top$, or
+    $\bot$ if none passes. Use the phase recorded for round $k-1$.
+    \begin{description}
+      \item[$\CoinPhase(s)$.] Recover the nonce from the assigned committee's keys.
+        \[
+        \begin{aligned}
+          \CoinPackets_s&\gets\Coin.\Prepare(U,\boldsymbol{\pk}^{\mathsf{coin}}_s),\\
+          Q_s&\gets\Coin.\Recover(\CoinPackets_s,\PostedKeys_{k-1}(\boldsymbol{\pk}^{\mathsf{coin}}_s)).
+        \end{aligned}
+        \]
+        Instantiate $\SampleCircuit_s$ with
+        $(\sid,Q_s,F_s,\boldsymbol{\pid}_s,\boldsymbol{\pk}_s)$ as in
+        Section~\ref{sec:new-round-sample}. Compute
+        $\GarbledRound_s\gets\Sample^H(U,\SampleCircuit_s)$ and decode
+        its public fields.
+      \item[$\InputPhase(s)$.] Select the signed inputs. For each $a\in[\NumInputRoles_s]$, scan all payloads
+        $R$ in ledger order. Use the first pair $(z_{s,a},\xpub_{s,a})$
+        returned by $\Inputs.\CheckRecord(\sigvk_{s,a},(\sid,s,a,\SampleCircuit_s),R)$,
+        with $\sigvk_{s,a}$ from $\pid^{\mathsf{in}}_{s,a}$. If none passes,
+        use $(0\mathbin\|0^{\kappa_{s,a}},\epsilon)$. Set
+        \[
+          \xpub_s=(\xpub_{s,a})_a,\qquad
+          \InputBits_s=c_{s-1}\mathbin\|z_{s,1}\mathbin\|\cdots\mathbin\|z_{s,\NumInputRoles_s}\mathbin\|\statepk_{s+1}.
+        \]
+      \item[$\LabelPhase(s)$.] Recover the labels and evaluate the garbling.
+        For $x=\InputBits_s$ and $w\in[m_s]$ take
+        $\widehat{\boldsymbol{\sk}}_w\gets\PostedKeys_{k-1}(\boldsymbol{\pk}_{s,w,x_w})$. Compute
+        \[
+        \begin{aligned}
+          X_s&\gets\Labels.\Recover(x,\LabelPackets_s,(\widehat{\boldsymbol{\sk}}_w)_w),\\
+          (c_s,\MaskedOutputs_s,\ypub_s)&\gets\Eval(\GC_s,X_s).
+        \end{aligned}
+        \]
+        Decode the fields with the lengths of Section~\ref{sec:new-round-circuit}.
+        Append $\ypub_s$ to the public output history on success.
+      \item[$\OutputPhase(s)$ or idle.] No public calculation.
+    \end{description}
+  \item[Assign roles.] Let $s$ be the first unassigned I/O round.
+    If the history through $s-2$ is unavailable, skip this step.
+    Otherwise compute $F_s=G(s,(\xpub_i,\ypub_i)_{1\le i\le s-2})$,
+    with empty history for $s=1,2$. Apply $\RoleAssignment$ to $F_s$
+    and the unassigned registrations in $L_k$ in registration order
+    within each class.
+    The call returns $\bot$ if there are fewer than $\NumInputRoles_s+\NumOutputRoles_s$ application
+    keys or $n(1+2m_s)$ computation keys. Otherwise it returns these
+    consecutive blocks from the front of the two lists.
+    \[
+    \begin{array}{c|l}
+      \text{application} & \boldsymbol{\pid}^{\mathsf{in}}_s\ (\NumInputRoles_s),\
+                           \boldsymbol{\pid}^{\mathsf{out}}_s\ (\NumOutputRoles_s)\\
+      \text{computation} & \boldsymbol{\pk}^{\mathsf{coin}}_s,\
+        (\boldsymbol{\pk}_{s,w,b})_{w=1,\ldots,m_s;\,b=0,1}\quad(n\text{ keys per block}).
+    \end{array}
+    \]
+    On success, reserve the returned keys for $s$ and set $\AllocRound_s=k$.
+  \item[Start the next phase.] If the next phase is $\CoinPhase(s)$ and
+    $s$ has no assignment, record round $k$ as idle and leave that phase
+    next in the sequence. Otherwise record the phase for round $k$ and
+    advance in the sequence.
+\end{description}
+A failed recovery, decoding or evaluation leaves its result unavailable.
+Skip any calculation or party action requiring an unavailable value.
+Return the assignments and their ticks, the phase at each tick, and
+the public values computed above.
+\end{minipage}}
+\caption{Computing the assignments, phases and public values from a party's ledger snapshot.}
+\label{fig:new-public-data}
+\end{figure}
+
+For provider $a$, take the first record in the input phase that verifies
+under $a$'s verification key. After $a$ posts, the adversary could corrupt
+$a$, sign a different input and append it to the ledger. Taking the
+first valid record keeps $a$'s posted input binding.
+
+Committee member $i$ has a share encrypted under $\pk_i$.
+To recover it, use the first key in the release phase that verifies
+against $\pk_i$.
+Within the committee threshold,
+decryption correctness and robust reconstruction give all parties the
+same recovered values except with negligible probability.
+
+\subsection{Application parties}
+\label{sec:new-application-parties}
+
+At allocation the parties learn the same $\RoundNotice$ that
+$\FMPC.\Announce()$ fixes in Figure~\ref{fig:explicit-mpc}.
+Figure~\ref{fig:new-application-party} shows when the provider gives
+that notice to its caller and when a recipient gives its private
+result. Each of these two outputs occurs on the addressed party's tick and
+corresponds to $\FMPC.\Deliver(\pid)$. Under the timely-input
+convention of Section~\ref{sec:new-mpc-realization}, a provider that
+remains honest has its input before its first tick after the notice.
+
+\begin{figure}[!htbp]
+\centering\fbox{\begin{minipage}{0.95\textwidth}\small
+\textbf{The application party $P_{\pk}$ with $\pid=\pk$.}
+For public values, obtain $L_r\gets\FLedger.\Read()$ and run
+$\PublicData^H(L_r)$ (Figure~\ref{fig:new-public-data}). Initially each local input
+entry $x_{s,a}$ is $\bot$.
+\begin{description}
+  \item[$(\Application,\pk,\sk,0)$ from $\FLedger$.]
+    Write $\pk=(\ncek,\sigvk)$ and $\sk=(\sk^{\mathsf{del}},\sigsk)$.
+    Output $\pid$ to the caller.
+  \item[$\Input(s,x)$ from the caller.]
+    At provider $\pid=\pid^{\mathsf{in}}_{s,a}$, set $x_{s,a}\gets x$.
+  \item[$\Tick()$ from the adversary.]
+    Apply the following rules in ledger round $r$.
+    \begin{description}
+      \item[Allocation.] If $r=\AllocRound_s$ and $\pid=\pid^{\mathsf{in}}_{s,a}$,
+        output $\RoundNotice=(s,F_s,\boldsymbol{\pid}_s)$ to the caller.
+      \item[$\InputPhase(s)$.] If $\pid=\pid^{\mathsf{in}}_{s,a}$, compute
+        \[
+          R\gets\Inputs.\Prepare(\inputpk_{s,a},\sigsk,
+                            (\sid,s,a,\SampleCircuit_s),x_{s,a})
+        \]
+        and call $\FLedger.\Post(R)$.
+      \item[$\OutputPhase(s)$.] If $\pid=\pid^{\mathsf{out}}_{s,j}$, compute
+        $v\gets\RNCE.\Dec(\sk^{\mathsf{del}},\OutputPackets_{s,j})$.
+        If $v=\PadToDelivery_{d_{s,j}}(b)$ for $b\in\bits^{d_{s,j}}$,
+        set $\Output\gets(\MaskedOutputs_s)_j\oplus b$ and give $\Output$
+        to the caller.
+    \end{description}
+  \item[$\Read()$ from the caller.]
+    Let $k$ be the number of consecutive I/O rounds evaluated from $L_r$.
+    Return $(\ypub_i)_{1\le i\le k}$ to the caller.
+\end{description}
+\end{minipage}}
+\caption{Application-party code for registration, inputs, ticks, and public reads.}
+\label{fig:new-application-party}
+\end{figure}
+
+The shell of Section~\ref{sec:yaso-protocol-clock} handles corruption and
+status queries. On corruption the party's incoming-message history includes the caller's
+requests in arrival order.
+
+\subsection{Computation parties}
+\label{sec:new-computation-parties}
+
+Figure~\ref{fig:new-computation-party} gives the two release rules.
+All honest members of a nonce committee post. For a garbled input
+wire, the public bit selects which of its two committees releases its keys.
+
+\begin{figure}[!htbp]
+\centering\fbox{\begin{minipage}{0.95\textwidth}\small
+\textbf{The computation party $P_{\pk}$ with $\pid=\pk$.}
+\begin{description}
+  \item[$(\Computation,\pk,\sk,\beta)$ from $\FLedger$.]
+    The shell hands the party to the adversary if $\beta=1$.
+  \item[$\Tick()$ from the adversary.]
+    While honest, obtain $L_r\gets\FLedger.\Read()$ and run
+    $\PublicData^H(L_r)$ (Figure~\ref{fig:new-public-data}).
+    \begin{description}
+      \item[$\CoinPhase(s)$.] If $\pid\in\boldsymbol{\pk}^{\mathsf{coin}}_s$,
+        call $\FLedger.\Post(\sk)$.
+      \item[$\LabelPhase(s)$.] Let $x=\InputBits_s$. If $x\in\bits^{m_s}$
+        and $\pid\in\boldsymbol{\pk}_{s,w,x_w}$ for some $w\in[m_s]$,
+        call $\FLedger.\Post(\sk)$.
+    \end{description}
+    If neither rule applies, stay silent.
+\end{description}
+\end{minipage}}
+\caption{Computation-party code for registration and ticks.}
+\label{fig:new-computation-party}
+\end{figure}
+
+Each honest provider posts only in its assigned input phase. Each
+computation party belongs to at most one committee, whose release phase
+occurs once. Thus each honest party calls $\Post$ at most once.

@@ -4,9 +4,9 @@
 A YASO protocol uses a public ledger for role assignment and communication.
 The ledger generates a key pair for each new party. The public key $\pk$
 serves as its UC party identifier within the session. We write $P_{\pk}$
-for the party with $\pid=\pk$. It receives $\sk$ privately and can post
-at most one message under its pid, although it can compute privately
-over many rounds. The protocol assigns roles to these keys.
+for the party with $\pid=\pk$. It receives $\sk$ privately.
+An honest party may compute over many rounds and posts at most once.
+The protocol assigns roles to the registered keys.
 An \emph{application party} receives inputs from its caller or gives it
 results. A \emph{computation party} does auxiliary work for application
 parties. An initially honest computation party that keeps silent and
@@ -35,8 +35,9 @@ keys, their protocol can wait. An adversary that withholds registrations
 can then delay progress. This allows deployments to supply keys in
 batches or at irregular intervals.
 
-Each registered pid has one opportunity to post. The ledger identifies
-the sender from its UC pid and appends the message to $L$. A ledger
+Anyone can post a string $m$. The public entry $(\Message,m)$ fixes its
+place among the postings. A protocol that attributes a message to a role
+must specify how parties recognize it from its contents. A ledger
 $\Tick()$ appends a tick to the same record. Write $L_r$ for the prefix
 ending at tick $r$, where the initial tick is numbered zero. A party
 calling $\Read()$ receives the prefix through the latest tick. The
@@ -57,17 +58,14 @@ $L=((\Setup,\sid,\crs),\Tick)$, numbering the initial tick zero.
     independently of the keys and all previous draws. For $\Class=\Application$,
     set $\beta=0$. Privately deliver $(\Class,\pk,\sk,\beta)$ to the party
     with $\pid=\pk$ and return $\pk$ to the adversary.
-  \item[$\Post(m)$ from the party with $\pid=\pk$.]
-    Require $m\in\bits^*$, a registration for $\pk$ in $L$, and no
-    earlier $\Message$ entry from $\pk$ in $L$. Append
-    $(\Message,\pk,m)$ to $L$.
+  \item[$\Post(m)$ from any party or the adversary.]
+    Require $m\in\bits^*$. Append $(\Message,m)$ to $L$.
   \item[$\Read()$.] To a party, return the prefix of $L$ through its
     latest $\Tick$. To the adversary, return $L$.
   \item[$\Tick()$ from the adversary.] Append $\Tick$ to $L$.
 \end{description}
 \end{minipage}}
-\caption{The sender of a posting is identified by its UC pid. An accepted
-posting fixes both its contents and its place in the log.}
+\caption{The YASO ledger for registration and public postings.}
 \label{fig:explicit-ledger}
 \end{figure}
 
@@ -76,10 +74,9 @@ posting fixes both its contents and its place in the log.}
 
 A YASO protocol $\Pi$ specifies the algorithms $\CRS$ and $\Gen$ run by
 the ledger and the code run by each registered party $P_{\pk}$. The
-party learns its class and keys at registration. Its code determines
-how it uses the public record and whether to post. For example, a
-protocol can specify which pid is due to release a share. A party that
-stays silent retains its one opportunity to post. An application party's
+party learns its class and keys at registration. Its code may call
+$\FLedger.\Post$ at most once while the party is honest. For example,
+the public record may tell a party when to post its share. An application party's
 code also specifies how it handles inputs and gives local outputs.
 
 \paragraph{Synchronous rounds.}
@@ -130,26 +127,36 @@ Consider an initially honest computation party assigned to supply
 share $i$ of a secret. The adversary can read the assignment and name
 the pid whose share it wants. As long as that party has neither
 posted nor announced its pid to its caller, the model denies a
-request to corrupt it. Its first posting or its announcement of its
-own pid \emph{exposes} it to chosen corruption. If it posts, the ledger
-records the message before the adversary can act on its exposure.
-Allowing \emph{after-the-fact removal}~\cite{AbrahamEtAl2019Removal}
-would let the adversary inspect each honest posting, corrupt the
-speaker, and suppress the message before the other parties could read it.
+request to corrupt it. The party \emph{exposes} itself to chosen corruption
+when it calls $\FLedger.\Post$ or announces its pid to its caller.
+When it posts, the ledger appends the message before the adversary can act on its exposure.
+With \emph{after-the-fact removal}~\cite{AbrahamEtAl2019Removal}, the
+adversary could corrupt each honest speaker in turn and withdraw its
+message before the next tick. Even with timely registrations and ticks,
+it could suppress every share needed for reconstruction. Our protocol
+therefore needs irrevocable postings for guaranteed output delivery.
+Appendix~\ref{app:mpc-takeback} sketches how to tolerate takeback when
+abort is allowed.
 
 Each party's protocol code runs inside a \emph{corruption shell}, a
 wrapper that enforces these rules.\footnote{See
 Canetti~\cite{Canetti2020UC}, \href{https://eprint.iacr.org/2000/067}{ePrint
 2000/067}, version dated 11 February 2020, Sect.~5.1 (p.~53) for the
-shell formalism and Sect.~7.1.1 (p.~74) for party corruption shells.}
+shell formalism, Sect.~7.1.1 (p.~74) for party corruption shells, and
+Sect.~7.2 for PID-wise corruption.}
 If the bit $\beta$ in the ledger's registration message is one,
 the shell reports the corruption to the adversary and hands over the
-party before it runs $\Pi$. Otherwise the party runs $\Pi$ and the
-shell grants a $\Corrupt$ request once the party is exposed. In either
+party before it runs $\Pi$. Otherwise the party runs $\Pi$. Its shell
+observes the party's own calls to $\Post$ and outputs to its caller,
+and grants a $\Corrupt$ request once the party is exposed. In either
 case the adversary gains control and receives the random bits the party
 has used and every incoming message from registration onward, in arrival
 order, with its source and receiving tape. In particular it receives the
 registration message containing $\sk$.
+
+In either execution the caller may ask whether a registered application pid
+is corrupt. The party's shell answers in the real execution and the ideal
+functionality answers in the ideal execution.
 
 \subsection{The ongoing MPC task}
 \label{sec:new-mpc}
@@ -165,8 +172,8 @@ A protocol may take several ledger rounds to carry out one I/O round.
 \paragraph{The computation.}
 Initially $\sigma_0=\epsilon$. For I/O round $s$, a public
 deterministic polynomial-time rule $G$ selects a Boolean circuit $F_s$.
-Its layout specifies $g_s$ input providers and $h_s$ private output
-recipients. Provider $a\in[g_s]$ supplies a secret string of length
+Its layout specifies $\NumInputRoles_s$ input roles and $\NumOutputRoles_s$ private output roles.
+Provider $a\in[\NumInputRoles_s]$ supplies a secret string of length
 $\ell_{s,a}$ and a public string of length at most $b_{\mathsf{pub}}(\lambda)$,
 the task's public polynomial bound. Its input is the pair
 $x_{s,a}=(\xsec_{s,a},\xpub_{s,a})\in\mathcal X_{s,a}$, where
@@ -177,7 +184,7 @@ Write $\xsec_s$ and $\xpub_s$ for the vectors in provider order. Then
  \qquad
  (\sigma_s,\ysec_s,\ypub_s)=F_s(\sigma_{s-1},\xsec_s).
 \]
-Here $\ysec_{s,j}$ is the private result for recipient $j\in[h_s]$,
+Here $\ysec_{s,j}$ is the private result for recipient $j\in[\NumOutputRoles_s]$,
 and $\ypub_s$ is one public output. We assume compatible state lengths and public polynomial
 size bounds. The two-round offset lets the protocol prepare
 $F_{s+1}$ before $F_s$ produces the state to be passed to it.
@@ -186,9 +193,13 @@ the latest public output to choose its next circuit can interleave its
 computations with identity circuits that simply carry the state forward.
 
 Only application pids register with $\FMPC$. On registration, the
-functionality runs $(\pid,\PIDaux)\sample\PID(1^\lambda)$ to generate a
-new identifier and auxiliary information. It gives the pair to the
+functionality runs $(\pid,\PIDtrp)\sample\PID(1^\lambda)$ to generate a
+new identifier and a registration trapdoor. It gives the pair to the
 adversary and outputs $\pid$ to the party with that pid.
+At an honest application pid the caller may request $\Read()$. It may
+also give an input at a provider's pid after
+receiving its notice for round $s$. It gives at most one $\Input(s,x)$
+there, with $x\in\mathcal X_{s,a}$ for the assigned provider $a$.
 Figure~\ref{fig:explicit-mpc} gives the commands.
 
 \input{figures/mpc-explicit}
@@ -198,17 +209,20 @@ The adversary can request $\Announce()$ at any time. Once the requisite
 public history and enough registrations are available, $G$ fixes the
 circuit and registration order fixes its participants. The functionality
 gives the notice $(s,F_s,\boldsymbol{\pid}_s)$ to the adversary and
-queues it for each provider. A call to $\Deliver(\pid)$ delivers the
-pending notice to that provider. An implementation can thus announce a
+queues it for each provider. The adversary chooses when each honest
+provider receives its notice by calling $\Deliver(\pid)$. An implementation can thus announce a
 circuit as soon as its parties can identify it.
 
 \paragraph{Evaluating and delivering results.}
-The first valid input of a provider that stays honest through evaluation
-is binding. A call to $\Eval()$ succeeds only once every still-honest
+The input of a provider that stays honest through evaluation is binding. A call to $\Eval()$ succeeds only once every still-honest
 provider has supplied its input. The functionality knows which pids
-are corrupt, so it can enforce this condition directly. Evaluation
-makes the public output available through $\Read()$ and queues the
-private results. The adversary can request their delivery in any order.
+are corrupt, so it can enforce this condition directly. Evaluation gives the public output and the corrupt recipients' results
+to the adversary. Its subsequent $\Publish()$ makes the public output
+available through $\Read()$ and queues the private results for delivery
+in any order. The two calls distinguish learning a result from making
+it readable by the parties. For example, a rushing adversary can see the
+last postings needed to compute a result before the next ledger tick
+makes them visible in an honest party's snapshot.
 Before the next evaluation, every still-honest recipient of this round
 must have received its result. For instance, a provider for $s+1$ can
 receive its circuit and give its input while a recipient for $s$ is
@@ -225,12 +239,12 @@ registration. This exposes even a private-output recipient that never
 posts. In the ideal execution the dummy party forwards the same
 announcement from $\FMPC$. The simulator $\mathcal S$ uses the pid from
 $\FMPC.\Register()$ for the corresponding simulated party.
-Looking ahead, in our construction $\PIDaux$ will supply the trapdoor
-information $\mathcal S$ needs for the simulation.
 Computation registrations take place inside the simulated ledger.
-In either execution the caller can query an application pid's corruption
-status. Figure~\ref{fig:explicit-mpc} specifies the inputs and
-private results disclosed by $\FMPC$ on corruption.
+At an honest input the simulator learns $(s,\pid,\xpub)$. On a read or
+status query through an honest pid, $\FMPC$ gives the adversary only
+$(\CallerActivation,\pid)$. On corruption $\FMPC$ gives it the caller's
+requests in order, so it can place each one at its notice among the ticks.
+After corruption the adversary sees ordinary calls to the pid it controls.
 
 \begin{figure}[htbp]
 \centering
@@ -245,15 +259,17 @@ in the ideal execution.}
 Each scheduling instruction reaches $\mathcal S$, which ticks its copy
 of the addressed party or ledger. When the simulated protocol fixes the
 circuit and its participants, $\mathcal S$ calls $\Announce()$.
-On a provider's turn to give its caller the notice, $\mathcal S$ calls
+On an honest provider's turn to give its caller the notice, $\mathcal S$ calls
 $\Deliver(\pid)$ and the dummy party forwards the notice. The same call
-delivers a private result on its recipient's turn, with the result
+delivers a private result on an honest recipient's turn, with the result
 passing from $\FMPC$ through the dummy party to its caller.
+The simulator can evaluate once inputs are fixed and publish when the
+result first enters the honest parties' common view.
 
 \paragraph{Timely inputs.}
 After the caller receives $(s,F_s,\boldsymbol{\pid}_s)$ at a provider's
-pid, $\mathcal Z$ must supply its first valid $\Input(s,x)$ before the
-next tick to that pid if the provider remains honest. The notice
+pid, $\mathcal Z$ must supply the provider's $\Input(s,x)$ before its
+next tick if the provider remains honest until that tick. The notice
 precedes the posting turn, so the protocol has the input when it needs
 it. In either execution $\mathcal Z$ observes all three events. It
 receives the notice, supplies the input, and issues the tick. In the
