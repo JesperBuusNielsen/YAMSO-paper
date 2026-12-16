@@ -21,8 +21,8 @@ passes $\VerifySK$ and decrypts the member's packet differently
 (Definition~\ref{def:verify-sk}).
 
 \paragraph{Releasing a nonce or label.}
-In (2a), (3a) and (5a) of Figure~\ref{fig:new-public-data}, apply
-$\PostedKeys$ to the surviving postings of the specified item.
+In steps~2(a), 3(a) and~5(a) of Figure~\ref{fig:new-public-data}, apply
+$\PostedKeys$ to the surviving postings from the preceding step.
 If each committee whose keys are read has a verified key at
 $n-t=t+1$ or more distinct indices, use the resulting key vectors
 in $\Coin.\Recover$ or $\Labels.\Recover$. Otherwise the computation
@@ -55,8 +55,8 @@ There are three changes to the argument.
   accepted key.
   A missing quorum causes the prescribed abort in every hybrid.
   \item[Fixing the inputs.]
-  At the tick closing the input phase, scan the surviving postings from
-  that phase in ledger order. Select the first valid signed record for
+  In step~4(a), scan the surviving postings from step~3 in ledger order.
+  Select the first valid signed record for
   each provider.
   If a provider is corrupted after posting, full NCE gives one explanation
   for its original ciphertext. The simulator discloses the sender coins
