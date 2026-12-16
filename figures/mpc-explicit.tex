@@ -3,7 +3,9 @@
 \textbf{The ideal task $\FMPC[G,\PID]$.}
 Fix $\sid,\lambda,G$ and a PPT pid generator $\PID$. Initialize the ordered
 list $\RegisteredPids$ and the set $\CorruptPids$ to empty, put
-$\EvalsAnnounced=\EvalsCompleted=\EvalsPublished=0$ and $\sigma_0=\epsilon$. The register
+$\EvalsAnnounced=\EvalsCompleted=\EvalsPublished=0$ and $\sigma_0=\epsilon$.
+The MPC ledger is the sequence $\MPCLedger=(\ypub_i)_{1\le i\le\EvalsPublished}$.
+The register
 $\PendingOutput[\pid]$ holds one notice or private result for delivery, or $\bot$.
 On each caller request at a registered honest $\pid$, append the request to $\CallerMessages[\pid]$.
 \begin{description}
@@ -68,7 +70,7 @@ On each caller request at a registered honest $\pid$, append the request to $\Ca
     and $\PendingOutput[\pid]\gets\bot$. Output $\Output$ to $\pid$.
   \item[$\Read()$ through an honest application pid $\pid$.]
     Give $(\CallerActivation,\pid)$ to the adversary.
-    Return $(\ypub_i)_{1\le i\le\EvalsPublished}$ to the caller.
+    Return $\MPCLedger$ to the caller.
   \item[On corruption of $\pid\in\RegisteredPids\setminus\CorruptPids$.]
     Add $\pid$ to $\CorruptPids$. Give the adversary
     $\CallerMessages[\pid]$ in arrival order and $(s,j,\ysec_{s,j})$ for each completed

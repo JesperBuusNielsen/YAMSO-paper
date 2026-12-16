@@ -21,9 +21,9 @@ passes $\VerifySK$ and decrypts the member's packet differently
 (Definition~\ref{def:verify-sk}).
 
 \paragraph{Releasing a nonce or label.}
-At the tick closing a release phase, run $\PostedKeys$ as in
-Figure~\ref{fig:new-public-data} on the surviving postings of that phase.
-If each committee needed in that phase has a verified key at
+In (2a), (3a) and (5a) of Figure~\ref{fig:new-public-data}, apply
+$\PostedKeys$ to the surviving postings of the specified item.
+If each committee whose keys are read has a verified key at
 $n-t=t+1$ or more distinct indices, use the resulting key vectors
 in $\Coin.\Recover$ or $\Labels.\Recover$. Otherwise the computation
 stops at the first round that needs the missing value. This includes round $s$ if the missing nonce is $Q_{s+1}$,

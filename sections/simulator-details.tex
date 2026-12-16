@@ -270,6 +270,8 @@ specifies the instruction at which the simulator tests for it.
     In each execution of
     $\PublicData$, item~1 of Figure~\ref{fig:protocol-schedule}, compare
     each public nonce recovery in $\CoinPhase(s)$ with the reserved $Q_s$.
+    In particular, $Q_s=\bot$ in (2a) or (3a) of Figure~\ref{fig:new-public-data}
+    is an instance of $\BadRelease$.
     In $\LabelPhase(s)$ compare the recovered encoding and its evaluated
     output with $X_s$ and $(c_s,z_s,\ypub_s)$ fixed at input closure
     (Figure~\ref{fig:simulated-schedule-events}). A missing or unequal

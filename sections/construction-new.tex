@@ -392,207 +392,151 @@ for delivery-message length $\ell_{\mathsf{del}}$.
 The registration entry gives everyone the public key. The party $P_{\pk}$
 receives the corresponding secret key.
 
-\subsection{How a party reads the round from the ledger}
+\subsection{The synchronous protocol}
 \label{sec:new-public-steps}
 
-An application party needs to know when to announce a circuit or post
-an input. A computation party needs to know whether its committee
-should release its keys. Both call $\FLedger.\Read()$ and run
-$\PublicData^H(L_r)$ of Figure~\ref{fig:new-public-data} on the returned
-prefix. A newly registered party can start at the initial tick.
-A party that has already processed a prefix can continue from there.
+Figure~\ref{fig:new-public-data} gives the protocol in consecutive ledger
+rounds. A round runs from one ledger tick to the next. As in
+Section~\ref{sec:yaso-protocol-clock}, the environment ticks each party
+registered at the start of the round, then the ledger. In the algorithm,
+reading the ledger means obtaining $L\gets\FLedger.\Read()$ and reading
+from $L$, the prefix through the tick that began the current round.
+To post $R$ means to call $\FLedger.\Post(R)$.
 
-At each tick the parties first use the preceding round's postings.
-When label release for $s$ reveals $\ypub_s$, the parties can use
-that output to determine $F_{s+2}$ and assign its roles at the same tick.
-The parties allocate keys in registration order. Once a key has been
-assigned to a role, the parties never assign it to another, even if its
-holder stayed silent. A later release of that key would open the
-member's earlier share. The nonce committee for $s+1$ speaks before the input
-round for $s$, so the garbling for $s+1$ can be sampled and supply the
-public key for the outgoing state of $s$.
+Each party computes the public values and performs the actions for its
+role. Successive numbered items take place in successive ledger rounds.
+At a wait for registrations, continue at that line in the first round with
+enough unused keys. The postings in an item are the payloads posted in its
+final round, in ledger order. For a committee $(\pk_i)_i$,
+entry $i$ of $\PostedKeys((\pk_i)_i)$ is the first such payload $R$ with
+$\VerifySK(\pk_i,R)=\top$, or $\bot$ if none passes.
+
+We describe the sequence from the initial ledger entry. A party starts
+when $\FLedger$ delivers $(\Class,\pk,\sk,\beta)$ to $\pid=\pk$.
+It keeps its keys. An application party writes
+$\sk=(\sk^{\mathsf{del}},\sigsk)$ and immediately outputs its pid.
+At the start of its first scheduled round the party reconstructs the
+earlier public calculations using the ledger prefix for each round.
+Only registered keys can be assigned roles, so none of the earlier
+numbered instructions required this party to post or give output.
+From then on it keeps its place in the sequence. An application pid
+handles $\Input$ and $\Read$ whenever it receives them. On $\Read$, it
+updates $\MPCLedger$ through the ledger prefix visible at that request.
+
+In (1) and (2) two successive nonce committees speak. The parties sample
+each committee's encrypted nonce shares before its members post their
+keys. Preparing the garbling for $s+1$ before selecting the labels for
+$s$ supplies $\statepk_{s+1}$, the key under which the circuit for $s$
+encrypts its outgoing state.
 
 \begin{figure}[!htbp]
-\centering\fbox{\begin{minipage}{0.95\textwidth}\small
-\textbf{The public calculation $\PublicData^H(L_r)$ of party $P_{\pk}$.}
-Read $(\sid,U)$ from the initial $\Setup$ record of $L_r$. Start with
-no assignments, $c_0=\epsilon$, and the following sequence of phases:
+\centering\fbox{\begin{minipage}{0.95\textwidth}\fontsize{10}{12}\selectfont\raggedright
+\newcommand{\jointhead}[2]{\par\medskip\noindent\textbf{(#1) #2}\par}
+\newcommand{\jointline}[1]{\par\noindent\hangindent=1.65em\hangafter=1\makebox[1.65em][l]{(#1)}\ignorespaces}
+\jointhead{1}{Read $(\sid,U)$ from the ledger.}
+\jointline{a} Set $c_0=\epsilon$, $\MPCLedger=()$ and $F_1=G(1,())$.
+Wait for enough keys and assign the roles of $F_1$ (Figure~\ref{fig:new-role-assignment}).
+Each selected provider outputs $(1,F_1,\boldsymbol\pid_1)$.
+\jointline{b} Compute $\CoinPackets_1\gets\Coin.\Prepare(U,\boldsymbol\pk^{\mathsf{coin}}_1)$.
+Each member of $\boldsymbol\pk^{\mathsf{coin}}_1$ posts its $\sk$.
+
+\jointhead{2}{Sample the first garbling and prepare the second nonce.}
+\jointline{a} From the postings in (1), compute
+$Q_1\gets\Coin.\Recover(\CoinPackets_1,\PostedKeys(\boldsymbol\pk^{\mathsf{coin}}_1))$ and
+$\GarbledRound_1\gets\Sample^H(U,\SampleCircuit_1[\sid,Q_1,F_1,\boldsymbol\pid_1,\boldsymbol\pk_1])$.
+\jointline{b} Set $F_2=G(2,())$. Wait for enough keys and assign its roles.
+Each selected provider outputs $(2,F_2,\boldsymbol\pid_2)$.
+Compute $\CoinPackets_2\gets\Coin.\Prepare(U,\boldsymbol\pk^{\mathsf{coin}}_2)$.
+Each member of $\boldsymbol\pk^{\mathsf{coin}}_2$ posts its $\sk$.
+
+\smallskip\noindent\textbf{For $s=1,2,\ldots$, execute (3)--(6).}
+\jointhead{3}{Sample the successor garbling. Post inputs for $F_s$.}
+\jointline{a} For $i=s+1$, use the postings in (2) if $s=1$ and in (6) otherwise.
+Compute $Q_i\gets\Coin.\Recover(\CoinPackets_i,\PostedKeys(\boldsymbol\pk^{\mathsf{coin}}_i))$ and
+$\GarbledRound_i\gets\Sample^H(U,\SampleCircuit_i[\sid,Q_i,F_i,\boldsymbol\pid_i,\boldsymbol\pk_i])$.
+\jointline{b} Set $\ctx_{s,a}=(\sid,s,a,\SampleCircuit_s)$
+using the circuit encoding passed to $\Sample^H$ for $s$.
+With $\inputpk_{s,a}$ from $\GarbledRound_s$, provider $a$ posts
+$\Inputs.\Prepare(\inputpk_{s,a},\sigsk,\ctx_{s,a},x_{s,a})$.
+
+\jointhead{4}{Select the inputs. Release the corresponding labels.}
+\jointline{a} For each provider $a$, set $(z_{s,a},\xpub_{s,a})$
+to the first non-$\bot$ value of $\Inputs.\CheckRecord(\sigvk_{s,a},\ctx_{s,a},R)$
+over the postings $R$ in (3), using the verification key in $\pid^{\mathsf{in}}_{s,a}$.
+Use $(0\|0^{\kappa_{s,a}},\epsilon)$ if no check succeeds. Set
+$\xpub_s=(\xpub_{s,a})_{a\in[\NumInputRoles_s]}$.
+Given $c_{s-1}$, the $z_{s,a}$ and $\statepk_{s+1}$, set
 \[
-  \CoinPhase(1),\quad
-  \bigl(\CoinPhase(s+1),\ \InputPhase(s),\ \LabelPhase(s),\ \OutputPhase(s)\bigr)_{s\ge1}.
+  \InputBits_s=c_{s-1}\|z_{s,1}\|\cdots\|z_{s,\NumInputRoles_s}\|\statepk_{s+1}.
 \]
-For each prefix $L_k$ ending at tick $k=0,\ldots,r$, execute the three
-steps in order.
-\begin{description}
-  \item[Complete the preceding phase.] Skip this step at $k=0$.
-    Read the entries $(\Message,R)$ between ticks $k-1$ and $k$ in ledger order.
-    For an ordered committee $\boldsymbol{\pk}$, entry $i$ of
-    $\PostedKeys_{k-1}(\boldsymbol{\pk})$ is the first payload $R$ with
-    $\VerifySK(\pk_i,R)=\top$, or
-    $\bot$ if none passes. Use the phase recorded for round $k-1$.
-    \begin{description}
-      \item[$\CoinPhase(s)$.] Recover the nonce from the assigned committee's keys.
-        \[
-        \begin{aligned}
-          \CoinPackets_s&\gets\Coin.\Prepare(U,\boldsymbol{\pk}^{\mathsf{coin}}_s),\\
-          Q_s&\gets\Coin.\Recover(\CoinPackets_s,\PostedKeys_{k-1}(\boldsymbol{\pk}^{\mathsf{coin}}_s)).
-        \end{aligned}
-        \]
-        Instantiate $\SampleCircuit_s$ with
-        $(\sid,Q_s,F_s,\boldsymbol{\pid}_s,\boldsymbol{\pk}_s)$ as in
-        Section~\ref{sec:new-round-sample}. Compute
-        $\GarbledRound_s\gets\Sample^H(U,\SampleCircuit_s)$ and decode
-        its public fields.
-      \item[$\InputPhase(s)$.] Select the signed inputs. For each $a\in[\NumInputRoles_s]$, scan all payloads
-        $R$ in ledger order. Use the first pair $(z_{s,a},\xpub_{s,a})$
-        returned by $\Inputs.\CheckRecord(\sigvk_{s,a},(\sid,s,a,\SampleCircuit_s),R)$,
-        with $\sigvk_{s,a}$ from $\pid^{\mathsf{in}}_{s,a}$. If none passes,
-        use $(0\mathbin\|0^{\kappa_{s,a}},\epsilon)$. Set
-        \[
-          \xpub_s=(\xpub_{s,a})_a,\qquad
-          \InputBits_s=c_{s-1}\mathbin\|z_{s,1}\mathbin\|\cdots\mathbin\|z_{s,\NumInputRoles_s}\mathbin\|\statepk_{s+1}.
-        \]
-      \item[$\LabelPhase(s)$.] Recover the labels and evaluate the garbling.
-        For $x=\InputBits_s$ and $w\in[m_s]$ take
-        $\widehat{\boldsymbol{\sk}}_w\gets\PostedKeys_{k-1}(\boldsymbol{\pk}_{s,w,x_w})$. Compute
-        \[
-        \begin{aligned}
-          X_s&\gets\Labels.\Recover(x,\LabelPackets_s,(\widehat{\boldsymbol{\sk}}_w)_w),\\
-          (c_s,\MaskedOutputs_s,\ypub_s)&\gets\Eval(\GC_s,X_s).
-        \end{aligned}
-        \]
-        Decode the fields with the lengths of Section~\ref{sec:new-round-circuit}.
-        Append $\ypub_s$ to the public output history on success.
-      \item[$\OutputPhase(s)$ or idle.] No public calculation.
-    \end{description}
-  \item[Assign roles.] Let $s$ be the first unassigned I/O round.
-    If the history through $s-2$ is unavailable, skip this step.
-    Otherwise compute $F_s=G(s,(\xpub_i,\ypub_i)_{1\le i\le s-2})$,
-    with empty history for $s=1,2$. Apply $\RoleAssignment$ to $F_s$
-    and the unassigned registrations in $L_k$ in registration order
-    within each class.
-    The call returns $\bot$ if there are fewer than $\NumInputRoles_s+\NumOutputRoles_s$ application
-    keys or $n(1+2m_s)$ computation keys. Otherwise it returns these
-    consecutive blocks from the front of the two lists.
-    \[
-    \begin{array}{c|l}
-      \text{application} & \boldsymbol{\pid}^{\mathsf{in}}_s\ (\NumInputRoles_s),\
-                           \boldsymbol{\pid}^{\mathsf{out}}_s\ (\NumOutputRoles_s)\\
-      \text{computation} & \boldsymbol{\pk}^{\mathsf{coin}}_s,\
-        (\boldsymbol{\pk}_{s,w,b})_{w=1,\ldots,m_s;\,b=0,1}\quad(n\text{ keys per block}).
-    \end{array}
-    \]
-    On success, reserve the returned keys for $s$ and set $\AllocRound_s=k$.
-  \item[Start the next phase.] If the next phase is $\CoinPhase(s)$ and
-    $s$ has no assignment, record round $k$ as idle and leave that phase
-    next in the sequence. Otherwise record the phase for round $k$ and
-    advance in the sequence.
-\end{description}
-A failed recovery, decoding or evaluation leaves its result unavailable.
-Skip any calculation or party action requiring an unavailable value.
-Return the assignments and their ticks, the phase at each tick, and
-the public values computed above.
+\jointline{b} For $x=\InputBits_s\in\bits^{m_s}$, each member of
+$\boldsymbol\pk_{s,w,x_w}$, $w\in[m_s]$, posts its $\sk$.
+
+\jointhead{5}{Evaluate $F_s$, give its outputs and determine $F_{s+2}$.}
+\jointline{a} From the postings in (4), compute
+$X_s\gets\Labels.\Recover(x,\LabelPackets_s,(\PostedKeys(\boldsymbol\pk_{s,w,x_w}))_w)$
+and $(c_s,\MaskedOutputs_s,\ypub_s)\gets\Eval(\GC_s,X_s)$.
+Append $\ypub_s$ to $\MPCLedger$.
+\jointline{b} Recipient $j$ takes the first $d_{s,j}$ bits of
+$\RNCE.\Dec(\sk^{\mathsf{del}},\OutputPackets_{s,j})$ as $r_{s,j}$
+and outputs $(\MaskedOutputs_s)_j\oplus r_{s,j}$.
+\jointline{c} Set $F_{s+2}=G(s+2,(\xpub_i,\ypub_i)_{1\le i\le s})$.
+If there are enough keys, assign its roles. Each newly assigned provider outputs
+$(s+2,F_{s+2},\boldsymbol\pid_{s+2})$.
+
+\jointhead{6}{Prepare the nonce for $F_{s+2}$.}
+\jointline{a} Wait for enough unused keys to assign the remaining roles of $F_{s+2}$,
+then assign them.
+Each newly assigned provider outputs $(s+2,F_{s+2},\boldsymbol\pid_{s+2})$.
+\jointline{b} Compute $\CoinPackets_{s+2}\gets\Coin.\Prepare(U,\boldsymbol\pk^{\mathsf{coin}}_{s+2})$.
+Each member of $\boldsymbol\pk^{\mathsf{coin}}_{s+2}$ posts its $\sk$.
+\par\medskip\noindent\textbf{Round-independent application commands}\par
+\noindent\emph{$\Input(s,x)$ at provider $a$.} Set $x_{s,a}\gets x$.\par
+\noindent\emph{$\Read()$ at an application pid.} Return $\MPCLedger$.
 \end{minipage}}
-\caption{Computing the assignments, phases and public values from a party's ledger snapshot.}
+\caption{The synchronous protocol for the party with $\pid=\pk$.}
 \label{fig:new-public-data}
 \end{figure}
 
-For provider $a$, take the first record in the input phase that verifies
-under $a$'s verification key. After $a$ posts, the adversary could corrupt
-$a$, sign a different input and append it to the ledger. Taking the
-first valid record keeps $a$'s posted input binding.
-
-Committee member $i$ has a share encrypted under $\pk_i$.
-To recover it, use the first key in the release phase that verifies
-against $\pk_i$.
-Within the committee threshold,
-decryption correctness and robust reconstruction give all parties the
-same recovered values except with negligible probability.
-
-\subsection{Application parties}
-\label{sec:new-application-parties}
-
-At allocation the parties learn the same $\RoundNotice$ that
-$\FMPC.\Announce()$ fixes in Figure~\ref{fig:explicit-mpc}.
-Figure~\ref{fig:new-application-party} shows when the provider gives
-that notice to its caller and when a recipient gives its private
-result. Each of these two outputs occurs on the addressed party's tick and
-corresponds to $\FMPC.\Deliver(\pid)$. Under the timely-input
-convention of Section~\ref{sec:new-mpc-realization}, a provider that
-remains honest has its input before its first tick after the notice.
+Each party computes the same role assignment from the public registrations
+(Figure~\ref{fig:new-role-assignment}). A computation key is assigned only
+once. Even if its holder stayed silent, a later posting of the key would
+open its earlier share.
 
 \begin{figure}[!htbp]
 \centering\fbox{\begin{minipage}{0.95\textwidth}\small
-\textbf{The application party $P_{\pk}$ with $\pid=\pk$.}
-For public values, obtain $L_r\gets\FLedger.\Read()$ and run
-$\PublicData^H(L_r)$ (Figure~\ref{fig:new-public-data}). Initially each local input
-entry $x_{s,a}$ is $\bot$.
+\textbf{Assigning the roles of $F_s$ ($\RoleAssignment$).}
+Read the unused registrations in order within each class.
+The assignment requires $\NumInputRoles_s+\NumOutputRoles_s$ application keys and
+$n(1+2m_s)$ computation keys. Take the following blocks from the beginning
+of the respective lists.
 \begin{description}
-  \item[$(\Application,\pk,\sk,0)$ from $\FLedger$.]
-    Write $\pk=(\ncek,\sigvk)$ and $\sk=(\sk^{\mathsf{del}},\sigsk)$.
-    Output $\pid$ to the caller.
-  \item[$\Input(s,x)$ from the caller.]
-    At provider $\pid=\pid^{\mathsf{in}}_{s,a}$, set $x_{s,a}\gets x$.
-  \item[$\Tick()$ from the adversary.]
-    Apply the following rules in ledger round $r$.
-    \begin{description}
-      \item[Allocation.] If $r=\AllocRound_s$ and $\pid=\pid^{\mathsf{in}}_{s,a}$,
-        output $\RoundNotice=(s,F_s,\boldsymbol{\pid}_s)$ to the caller.
-      \item[$\InputPhase(s)$.] If $\pid=\pid^{\mathsf{in}}_{s,a}$, compute
-        \[
-          R\gets\Inputs.\Prepare(\inputpk_{s,a},\sigsk,
-                            (\sid,s,a,\SampleCircuit_s),x_{s,a})
-        \]
-        and call $\FLedger.\Post(R)$.
-      \item[$\OutputPhase(s)$.] If $\pid=\pid^{\mathsf{out}}_{s,j}$, compute
-        $v\gets\RNCE.\Dec(\sk^{\mathsf{del}},\OutputPackets_{s,j})$.
-        If $v=\PadToDelivery_{d_{s,j}}(b)$ for $b\in\bits^{d_{s,j}}$,
-        set $\Output\gets(\MaskedOutputs_s)_j\oplus b$ and give $\Output$
-        to the caller.
-    \end{description}
-  \item[$\Read()$ from the caller.]
-    Let $k$ be the number of consecutive I/O rounds evaluated from $L_r$.
-    Return $(\ypub_i)_{1\le i\le k}$ to the caller.
+  \item[Application keys.]
+  Take $\NumInputRoles_s$ for the providers $\boldsymbol\pid^{\mathsf{in}}_s$,
+  then $\NumOutputRoles_s$ for the recipients $\boldsymbol\pid^{\mathsf{out}}_s$.
+  Set $\boldsymbol\pid_s=(\boldsymbol\pid^{\mathsf{in}}_s,\boldsymbol\pid^{\mathsf{out}}_s)$.
+  \item[Computation keys.]
+  Take $n$ for the nonce committee $\boldsymbol\pk^{\mathsf{coin}}_s$.
+  For $w=1,\ldots,m_s$, take the next $n$ for $\boldsymbol\pk_{s,w,0}$ and
+  the next $n$ for $\boldsymbol\pk_{s,w,1}$.
+  Set $\boldsymbol\pk_s=(\boldsymbol\pk_{s,w,b})_{w\in[m_s],\,b\in\bits}$.
 \end{description}
+Mark all selected keys as assigned.
 \end{minipage}}
-\caption{Application-party code for registration, inputs, ticks, and public reads.}
-\label{fig:new-application-party}
+\caption{Role assignment in registration order.}
+\label{fig:new-role-assignment}
 \end{figure}
 
-The shell of Section~\ref{sec:yaso-protocol-clock} handles corruption and
-status queries. On corruption the party's incoming-message history includes the caller's
-requests in arrival order.
+Taking the first valid record in (4a) keeps the provider's posted input
+binding if the adversary later corrupts it and signs another record.
+A committee member's share is encrypted under its registered key.
+Within the committee threshold, verified keys, decryption correctness
+and robust reconstruction give the parties the same nonce or labels
+except with negligible probability.
 
-\subsection{Computation parties}
-\label{sec:new-computation-parties}
-
-Figure~\ref{fig:new-computation-party} gives the two release rules.
-All honest members of a nonce committee post. For a garbled input
-wire, the public bit selects which of its two committees releases its keys.
-
-\begin{figure}[!htbp]
-\centering\fbox{\begin{minipage}{0.95\textwidth}\small
-\textbf{The computation party $P_{\pk}$ with $\pid=\pk$.}
-\begin{description}
-  \item[$(\Computation,\pk,\sk,\beta)$ from $\FLedger$.]
-    The shell hands the party to the adversary if $\beta=1$.
-  \item[$\Tick()$ from the adversary.]
-    While honest, obtain $L_r\gets\FLedger.\Read()$ and run
-    $\PublicData^H(L_r)$ (Figure~\ref{fig:new-public-data}).
-    \begin{description}
-      \item[$\CoinPhase(s)$.] If $\pid\in\boldsymbol{\pk}^{\mathsf{coin}}_s$,
-        call $\FLedger.\Post(\sk)$.
-      \item[$\LabelPhase(s)$.] Let $x=\InputBits_s$. If $x\in\bits^{m_s}$
-        and $\pid\in\boldsymbol{\pk}_{s,w,x_w}$ for some $w\in[m_s]$,
-        call $\FLedger.\Post(\sk)$.
-    \end{description}
-    If neither rule applies, stay silent.
-\end{description}
-\end{minipage}}
-\caption{Computation-party code for registration and ticks.}
-\label{fig:new-computation-party}
-\end{figure}
-
-Each honest provider posts only in its assigned input phase. Each
-computation party belongs to at most one committee, whose release phase
-occurs once. Thus each honest party calls $\Post$ at most once.
+The timely-input convention of Section~\ref{sec:new-mpc-realization}
+gives an honest provider its input before its first tick after the notice.
+In (3b) it uses the input key from its own garbling. In (4a) the parties
+also need the successor's state key. At (5) each recipient can give its
+private result as soon as the ledger contains the label keys. If there are
+too few keys in (5c), the new providers receive their notices in (6a).
