@@ -87,7 +87,7 @@ is outside the image of $\eta$.
 
 A release supplies $\ESCR.\Recover$ with the verified decryption keys in
 committee order, using $\bot$ when no posted key verifies for a member.
-For honestly prepared packets, key verification and decryption correctness
+For honestly prepared ciphertexts, key verification and decryption correctness
 give the member's share at each verified position except with negligible
 probability. If at most $t$ positions are missing, reconstruction gives $v$.
 
@@ -322,8 +322,8 @@ needs the matching decryption keys.
 \label{def:new-round-sample}
 Its public parameters are the session $\sid$, round index $s$, nonce
 $Q_s$, application circuit $F_s$, the ordered provider and recipient
-pids $\boldsymbol{\pid}_s=(\boldsymbol{\pid}^{\mathsf{in}}_s,
-\boldsymbol{\pid}^{\mathsf{out}}_s)$, and the array of label-committee
+pids $\pidvec_s=(\pidvec^{\mathsf{in}}_s,
+\pidvec^{\mathsf{out}}_s)$, and the array of label-committee
 keys $\boldsymbol{\pk}_s=(\boldsymbol{\pk}_{s,w,b})_{w\in[\NumInputWires_s],b\in\bits}$.
 An application pid has the form $(\ncek,\sigvk)$, a delivery key for
 $\RNCE$ and a signature verification key. Thus
@@ -334,7 +334,7 @@ task's public bounds. Write
 $\PadToDelivery_d(v)=v\mathbin\|0^{\ell_{\mathsf{del}}-d}$ for $v\in\bits^d$.
 
 \begin{description}
-  \item[{$\SampleCircuit_s[\sid,Q_s,F_s,\boldsymbol{\pid}_s,\boldsymbol{\pk}_s](\omega)$.}]
+  \item[{$\SampleCircuit_s[\sid,Q_s,F_s,\pidvec_s,\boldsymbol{\pk}_s](\omega)$.}]
   Encode all public parameters in a designated block of constant gates.
   Use distinct tags for nonce and round circuits, $\lambda$-bit fields
   for $s$ and $Q_s$,
@@ -371,7 +371,7 @@ from the universal sampler. Thus
 \[
   \begin{aligned}
     \SampleDesc_s &=
-      \SampleCircuit_s[\sid,Q_s,F_s,\boldsymbol\pid_s,\boldsymbol\pk_s],\\
+      \SampleCircuit_s[\sid,Q_s,F_s,\pidvec_s,\boldsymbol\pk_s],\\
     \GarbledRound_s &= \Sample^H(U,\SampleDesc_s).
   \end{aligned}
 \]
@@ -405,9 +405,6 @@ $n=2\lambda+1$ and sharing threshold $t=\lambda$.
 \caption{Setup and key generation for $\FLedger$.}
 \label{fig:new-ledger-parameters}
 \end{figure}
-
-The registration entry gives everyone the public key. The party $P_{\pk}$
-receives the corresponding secret key.
 
 \subsection{The synchronous protocol}
 \label{sec:new-public-steps}
@@ -482,9 +479,9 @@ the number of input wires of $C_s$. Take the following blocks from the
 beginning of the respective lists.
 \begin{description}
   \item[Application keys.]
-  Take $\NumInputRoles_s$ for the providers $\boldsymbol\pid^{\mathsf{in}}_s$,
-  then $\NumOutputRoles_s$ for the recipients $\boldsymbol\pid^{\mathsf{out}}_s$.
-  Set $\boldsymbol\pid_s=(\boldsymbol\pid^{\mathsf{in}}_s,\boldsymbol\pid^{\mathsf{out}}_s)$.
+  Take $\NumInputRoles_s$ for the providers $\pidvec^{\mathsf{in}}_s$,
+  then $\NumOutputRoles_s$ for the recipients $\pidvec^{\mathsf{out}}_s$.
+  Set $\pidvec_s=(\pidvec^{\mathsf{in}}_s,\pidvec^{\mathsf{out}}_s)$.
   \item[Computation keys.]
   Take $n$ for the nonce committee $\boldsymbol\pk^{\mathsf{coin}}_s$.
   For $w=1,\ldots,\NumInputWires_s$, take the next $n$ for $\boldsymbol\pk_{s,w,0}$ and
@@ -505,7 +502,7 @@ and robust reconstruction give the parties the same nonce or labels
 except with negligible probability.
 
 By the timely-input convention of Section~\ref{sec:new-mpc-realization},
-after provider $a$ outputs $(s,F_s,\boldsymbol\pid_s)$, the environment
+after provider $a$ outputs $(s,F_s,\pidvec_s)$, the environment
 supplies $\Input(s,x_{s,a})$ before the provider's next tick if the
 provider remains honest until then.
 In step~3(b), provider $a$ encrypts its secret input under

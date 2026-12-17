@@ -61,11 +61,11 @@ $\FLedger[\CRS,\Gen,p]$ computationally UC-realizes
 $\FMPC[G,\PID_\Pi]$ of Figure~\ref{fig:explicit-mpc} in the sense of
 Section~\ref{sec:new-mpc-realization}. One PPT simulator $\mathcal S$
 suffices for all PPT environments $\mathcal Z$ obeying the
-scheduling, delivery and input conventions of
+scheduling and input conventions of
 Sections~\ref{sec:yaso-protocol-clock}--\ref{sec:new-mpc-realization}.
 In each ledger round, $\mathcal Z$ ticks every party registered at
 its start exactly once, in any order, and then ticks the ledger.
-After receiving a provider's notice $(s,F_s,\boldsymbol{\pid}_s)$,
+After receiving a provider's notice $(s,F_s,\pidvec_s)$,
 $\mathcal Z$ supplies exactly one valid $\Input(s,x)$ before that provider's
 next tick if the provider remains honest until then.
 

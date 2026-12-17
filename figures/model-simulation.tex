@@ -38,11 +38,11 @@
 \newcommand{\adversaryio}{%
   \todest{exchange}{\ledgertickrow}{$\Tick()$ to the ledger}
   \todest{exchange}{\ledgerrequestrow}{$\Register(\Class)$, $\Post(m)$ or $\Read()$}
-  \toenv{exchange}{\ledgerreplyrow}{$\pk$ or live $L$}
+  \toenv{exchange}{\ledgerreplyrow}{Live $L$ on $\Read()$}
   \todest{exchange}{\partytickrow}{$\Tick()$ to the backdoor of $P_{\pk}$}}
 \newcommand{\applicationio}{%
-  \toenv{appio}{1.70}{$\pid$ at registration}
-  \toenv{appio}{1.30}{$(s,F_s,\boldsymbol{\pid}_s)$ to an input provider}
+  \toenv{appio}{1.81}{$\pid$ at registration}
+  \toenv{appio}{1.30}{$(s,F_s,\pidvec_s)$ to an input provider}
   \todest{appio}{.90}{$\Input(s,x)$ at that provider}
   \toenv{appio}{.50}{$\ysec_{s,j}$ to its recipient}
   \draw[appio,{Latex[length=1.8mm]}-{Latex[length=1.8mm]}]
@@ -101,7 +101,7 @@
   \let\rightedge\dummyleft
   \applicationio
 \end{scope}
-\foreach \y in {1.70,1.30,.50}
+\foreach \y in {1.81,1.30,.50}
   \draw[appio] (\rightedge,\y) -- (\dummyright,\y);
 \draw[appio] (\dummyright,.90) -- (\rightedge,.90);
 \draw[appio,{Latex[length=1.8mm]}-{Latex[length=1.8mm]}]

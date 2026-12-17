@@ -5,7 +5,7 @@
     \begin{enumerate}
       \item Set $c_0=\epsilon$, $\MPCLedger=()$ and $F_1=G(1,())$.
         Wait for enough keys and assign the roles of $F_1$ (Figure~\ref{fig:new-role-assignment}).
-        \ProtocolOrSimulator{Each selected provider outputs $(1,F_1,\boldsymbol\pid_1)$.}{\SimAnnounce{1}}
+        \ProtocolOrSimulator{Each selected provider outputs $(1,F_1,\pidvec_1)$.}{\SimAnnounce{1}}
       \item Compute $\CoinPackets_1\gets\Coin.\Prepare(U,\boldsymbol\pk^{\mathsf{coin}}_1)$.
         Each member of $\boldsymbol\pk^{\mathsf{coin}}_1$ posts its $\sk$.
     \end{enumerate}
@@ -14,10 +14,10 @@
     \begin{enumerate}
       \item From the postings in step~1, compute
         $Q_1\gets\Coin.\Recover(\CoinPackets_1,\PostedKeys(\boldsymbol\pk^{\mathsf{coin}}_1))$.
-        Set $\SampleDesc_1\gets\SampleCircuit_1[\sid,Q_1,F_1,\boldsymbol\pid_1,\boldsymbol\pk_1]$
+        Set $\SampleDesc_1\gets\SampleCircuit_1[\sid,Q_1,F_1,\pidvec_1,\boldsymbol\pk_1]$
         and $\GarbledRound_1\gets\Sample^H(U,\SampleDesc_1)$.
       \item Set $F_2=G(2,())$. Wait for enough keys and assign its roles.
-        \ProtocolOrSimulator{Each selected provider outputs $(2,F_2,\boldsymbol\pid_2)$.}{\SimAnnounce{2}}
+        \ProtocolOrSimulator{Each selected provider outputs $(2,F_2,\pidvec_2)$.}{\SimAnnounce{2}}
         Compute $\CoinPackets_2\gets\Coin.\Prepare(U,\boldsymbol\pk^{\mathsf{coin}}_2)$.
         Each member of $\boldsymbol\pk^{\mathsf{coin}}_2$ posts its $\sk$.
     \end{enumerate}
@@ -27,7 +27,7 @@
     \begin{enumerate}
       \item Use the postings in step~2 if $s=1$ and in step~6 otherwise.
         Compute $Q_{s+1}\gets\Coin.\Recover(\CoinPackets_{s+1},\PostedKeys(\boldsymbol\pk^{\mathsf{coin}}_{s+1}))$.
-        Set $\SampleDesc_{s+1}\gets\SampleCircuit_{s+1}[\sid,Q_{s+1},F_{s+1},\boldsymbol\pid_{s+1},\boldsymbol\pk_{s+1}]$
+        Set $\SampleDesc_{s+1}\gets\SampleCircuit_{s+1}[\sid,Q_{s+1},F_{s+1},\pidvec_{s+1},\boldsymbol\pk_{s+1}]$
         and $\GarbledRound_{s+1}\gets\Sample^H(U,\SampleDesc_{s+1})$.
       \item Set $\ctx_{s,a}=(\sid,s,a,\SampleDesc_s)$.
         With $\inputpk_{s,a}$ from $\GarbledRound_s$, provider $a$ posts
@@ -67,7 +67,7 @@
     \begin{enumerate}
       \item Set $F_{s+2}=G(s+2,\MPCLedger)$.
         Wait for enough keys and assign its roles.
-        \ProtocolOrSimulator{Each selected provider outputs $(s+2,F_{s+2},\boldsymbol\pid_{s+2})$.}{\SimAnnounce{s+2}}
+        \ProtocolOrSimulator{Each selected provider outputs $(s+2,F_{s+2},\pidvec_{s+2})$.}{\SimAnnounce{s+2}}
       \item Compute $\CoinPackets_{s+2}\gets\Coin.\Prepare(U,\boldsymbol\pk^{\mathsf{coin}}_{s+2})$.
         Each member of $\boldsymbol\pk^{\mathsf{coin}}_{s+2}$ posts its $\sk$.
     \end{enumerate}

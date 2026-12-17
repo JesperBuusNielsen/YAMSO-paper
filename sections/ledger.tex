@@ -43,7 +43,8 @@ must specify how parties recognize it from its contents. A ledger
 $\Tick()$ appends a tick to the same record. Write $L_r$ for the prefix
 ending at tick $r$, where the initial tick is numbered zero. A party
 calling $\Read()$ receives the prefix through the latest tick. The
-adversary can read all of $L$, including postings since that tick.
+adversary can read all of $L$, including registrations and postings
+since that tick.
 
 \begin{figure}[htbp]
 \centering\fbox{\begin{minipage}{0.95\textwidth}\small
@@ -55,11 +56,16 @@ $L=((\Setup,\sid,\crs),\Tick)$, numbering the initial tick zero.
   \item[$\Register(\Class)$ from the adversary.]
     For $\Class\in\{\Application,\Computation\}$ sample
     $(\pk,\sk)\sample\Gen(1^\lambda,\crs,\Class)$.
-    Reject a repeated $\pk$. Append $(\Register,\pk,\Class)$ to $L$.
+    If $\pk$ is already registered, ignore the request.
+    Append $(\Register,\pk,\Class)$ to $L$.
     For $\Class=\Computation$, draw a fresh $\beta\sample\mathsf{Bernoulli}(p)$
     independently of the keys and all previous draws. For $\Class=\Application$,
-    set $\beta=0$. Return $\pk$ to the adversary. On resumption
-    privately deliver $(\Class,\pk,\sk,\beta)$ to the party with $\pid=\pk$.
+    set $\beta=0$. Privately deliver $(\Class,\pk,\sk,\beta)$ to the
+    party with $\pid=\pk$.\footnote{If $\beta=1$, the party's corruption
+    shell immediately gives this message, including $\sk$, to the
+    adversary as described in Section~\ref{sec:yaso-protocol-clock}.
+    If $\beta=0$, the adversary can learn $\pk$ by calling $\Read()$,
+    since $L$ already contains the registration.}
   \item[$\Post(m)$ from any party or the adversary.]
     Require $m\in\bits^*$. Append $(\Message,m)$ to $L$.
   \item[$\Read()$.] To a party, return the prefix of $L$ through its
@@ -86,10 +92,12 @@ In each ledger round the environment $\mathcal Z$ ticks every party
 registered at its start exactly once, in any order, and then ticks the
 ledger. As in
 synchronous YOSO~\cite[full version, Sect.~2.4]{GentryEtAl2021YOSOFull},
-the environment schedules the turns. It knows whom to tick in round $r$
-from the registrations in $L_r$. A pid registered during that round
-receives its first tick in round $r+1$. A party that has spoken still gets its tick. It may have a local
-output to give in a later round.
+the environment schedules the turns. To find out whom to tick in
+round $r$, $\mathcal Z$ can ask the dummy adversary to call
+$\FLedger.\Read()$ and use the registrations in the prefix $L_r$ of
+the returned $L$. A pid registered during that round receives its
+first tick in round $r+1$. A party that has spoken still gets its tick.
+It may have a local output to give in a later round.
 
 On its turn a party can read $L_r$. Thus all honest parties see the
 same postings regardless of the order in which they take their turns.
@@ -110,15 +118,6 @@ determines which action the tick triggers. A caller supplies an
 application input on the party's ordinary input tape. The scheduling
 instruction is visible to the adversary even when the input is
 private~\cite[Sects.~4.1 and~4.3.1]{Canetti2020UC}.
-
-\paragraph{Delivery at registration.}
-A successful registration has two replies. First the dummy adversary
-relays the public key to $\mathcal Z$. Before giving any new instruction,
-$\mathcal Z$ sends an empty message through the dummy adversary to
-resume the ledger's registration call. The ledger now delivers the
-private registration message to $P_{\pk}$. The party can thus give a
-local output on registration before $\mathcal Z$ makes its next choice.
-We use this order as a scheduling convention in addition to the tick rule.
 
 \paragraph{Who can be corrupted.}
 Imagine assigning computation roles at random to machines, some of
@@ -239,7 +238,7 @@ once the MPC ledger
 contains the required prefix and enough pids have registered, $G$ fixes the
 circuit and registration order fixes its participants. Even if the adversary
 delays the announcement, $G$ uses only entries through I/O round $s-2$. The functionality
-gives the notice $(s,F_s,\boldsymbol{\pid}_s)$ to the adversary and
+gives the notice $(s,F_s,\pidvec_s)$ to the adversary and
 queues it for each provider. The adversary chooses when each honest
 provider receives its notice by calling $\Deliver(\pid)$. An implementation can thus announce a
 circuit as soon as its parties can identify it.
@@ -272,14 +271,19 @@ adversary can delay progress indefinitely.
 Figure~\ref{fig:explicit-executions} shows the interface seen by the caller.
 In the real execution each application party announces its pid at
 registration. This exposes even a private-output recipient that never
-posts. In the ideal execution the dummy party forwards the same
-announcement from $\FMPC$. The simulator $\mathcal S$ uses the pid from
-$\FMPC.\Register()$ for the corresponding simulated party.
-Computation registrations take place inside the simulated ledger.
+posts. In the ideal execution $\FMPC.\Register()$ gives the simulator
+$\mathcal S$ the pair $(\pid,\PIDtrp)$. The simulator records
+$\pk=\pid$ in its ledger, initializes $P_{\pk}$ and immediately
+returns control to $\FMPC$ with an empty message. The dummy party forwards the pid
+that $\FMPC$ outputs. Computation parties register entirely within
+the simulation.
+
 At an honest input the simulator learns $(s,\pid,\xpub)$. On a read or
-status query through an honest pid, $\FMPC$ gives the adversary only
-$(\CallerActivation,\pid)$. On corruption $\FMPC$ gives it the caller's
-requests in order, so it can place each one at its notice among the ticks.
+status query through an honest application pid, $\mathcal S$ records
+the notice $(\CallerActivation,\pid)$ and immediately returns control
+to $\FMPC$ with an empty message. The dummy party forwards the answer.
+On corruption $\FMPC$ gives $\mathcal S$ the caller's requests in order,
+so it can place each one at its notice among the ticks.
 After corruption the adversary controls that pid and sees its ordinary
 inputs. The corruption-status query of Section~\ref{sec:yaso-protocol-clock}
 continues to be answered by the shell or $\FMPC$.
@@ -291,7 +295,7 @@ continues to be answered by the shell or $\FMPC$.
 executions. The environment's scheduling instructions and ledger requests
 (purple) reach the dummy adversary in the real execution and the simulator
 in the ideal execution. The figure omits corruptions, status queries,
-public oracle queries and the messages resuming delivery.}
+public oracle queries and the empty messages from $\mathcal S$ to $\FMPC$.}
 \label{fig:explicit-executions}
 \end{figure}
 
@@ -305,24 +309,8 @@ passing from $\FMPC$ through the dummy party to its caller.
 The simulator can evaluate once inputs are fixed and publish when the
 result first enters the honest parties' common view.
 
-\paragraph{Delivery in the ideal execution.}
-On an application registration $\FMPC$ first gives the simulator
-$(\pid,\PIDtrp)$. The simulator installs the public registration in its
-ledger and returns $\pk=\pid$ to $\mathcal Z$. The same empty message
-that resumes registration in the real execution now reaches the simulator.
-It resumes $\FMPC$, which outputs $\pid$ through the dummy party.
-For a computation registration both replies are handled inside the
-simulation, with the public reply relayed to $\mathcal Z$ as above.
-
-On a read or a status query at an honest application pid, the simulator
-records the notice $(\CallerActivation,\pid)$ and immediately returns
-control to $\FMPC$ with an empty message. The dummy party then forwards
-the answer. The environment issues no new instruction between these
-two actions. When a command gives the adversary several values, as in
-$\Eval()$, they form one ordered reply.
-
 \paragraph{Timely inputs.}
-After the caller receives $(s,F_s,\boldsymbol{\pid}_s)$ at a provider's
+After the caller receives $(s,F_s,\pidvec_s)$ at a provider's
 pid, $\mathcal Z$ must supply the provider's $\Input(s,x)$ before its
 next tick if the provider remains honest until that tick. The notice
 precedes the posting turn, so the protocol has the input when it needs
@@ -333,7 +321,7 @@ the tick goes to $\mathcal S$.
 
 For fixed $p,G,\PID$, protocol $\Pi$ realizes $\FMPC[G,\PID]$ if there exists
 a PPT simulator $\mathcal S$ such that every PPT environment obeying these
-scheduling, delivery and input conventions has negligibly different probabilities
+scheduling and input conventions has negligibly different probabilities
 of outputting one in the two executions of Figure~\ref{fig:explicit-executions}.
 This is the dummy-adversary formulation of computational
 UC-realization~\cite[Defs.~10 and~20]{Canetti2020UC} for the class of

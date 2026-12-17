@@ -21,7 +21,7 @@ Both tables start empty.
   Draw $\omega_d\sample\bits^m$, set $T[d]\gets d(\omega_d)$ and return it.
   Keep $\omega_d$. An invalid description gives $0^k$.
   \item[{First query with $R[d]=s$.}]
-  Read $(\sid,Q_s,F_s,\boldsymbol\pid_s,\boldsymbol\pk_s)$
+  Read $(\sid,Q_s,F_s,\pidvec_s,\boldsymbol\pk_s)$
   from $d=\SampleDesc_s$. Use independent coins for the following draws.
   \begin{enumerate}
     \item \RoundStateKeyDraw{} For $a\in[\NumInputRoles_s]$, set

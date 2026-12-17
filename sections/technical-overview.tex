@@ -23,8 +23,8 @@ Each honest party may post at most once.  An honest posting is irrevocable and
 cannot be overtaken through subsequent corruption.  In each ledger round,
 the environment ticks every party registered at its start, in any order,
 and then ticks the ledger. Honest parties read the prefix of $L$ through
-the tick that began the round. The adversary can also see postings made
-since that tick. A silent input provider can first
+the tick that began the round. The adversary can read all of $L$,
+including registrations and postings since that tick. A silent input provider can first
 receive its circuit and assignment, then supply an input and speak in a
 later round. Figure~\ref{fig:explicit-ledger} defines the ledger and
 Section~\ref{sec:yaso-protocol-clock} specifies the scheduling and corruption rules.
@@ -53,16 +53,16 @@ specified length to each provider and a string of private output bits to each re
 
 These application parties are the participants of the ideal task;
 computation committees belong to its implementation.  Write
-$\boldsymbol{\pid}_s=(\boldsymbol{\pid}^{\mathsf{in}}_s,
-\boldsymbol{\pid}^{\mathsf{out}}_s)$ for the ordered input-provider and
+$\pidvec_s=(\pidvec^{\mathsf{in}}_s,
+\pidvec^{\mathsf{out}}_s)$ for the ordered input-provider and
 output-recipient lists. At registration a generator $\PID$ samples the application pid
 and a registration trapdoor $\PIDtrp$. The adversary receives both.
 The party receives its pid. Once the public inputs and outputs through
 round $s-2$ are available and enough pids have registered, the adversary
 can call $\Announce()$ to have $\FMPC$ compute $F_s$ and assign the next
 available pids in registration order. For each provider, $\FMPC$ queues
-a circuit notification $v=(s,F_s,\boldsymbol{\pid}_s)$. The provider's
-position in $\boldsymbol{\pid}^{\mathsf{in}}_s$ identifies its input index.
+a circuit notification $v=(s,F_s,\pidvec_s)$. The provider's
+position in $\pidvec^{\mathsf{in}}_s$ identifies its input index.
 After receiving $v$, it supplies $\Input(s,x)$ with $x=(\xsec,\xpub)$.
 
 Secret inputs and recipient outputs remain private, while participation
@@ -114,9 +114,13 @@ The plaintext circuit $C_s$ (Definition~\ref{def:new-plaintext}) computes
 \paragraph{Preparing a round.}
 Everyone evaluates $\Sample^H(U,\SampleDesc_s)$ with the public
 sampler parameters $U$.  The resulting bundle $\GarbledRound_s$ gives
-everyone the same garbled circuit, set of public keys, and encrypted packets for the
-participants while keeping the garbler's coins hidden (see the following paragraph for details on the public keys and encrypted packets).  The sampler input $\SampleDesc_s$ encodes a circuit $\SampleCircuit_s$ that fixes $F_s$ (the function to compute), the parties assigned to help compute it, the registered encryption keys for their packets (their
-\emph{delivery keys}), and a nonce $Q_s$.  In the ideal sampler the coins are independent across distinct inputs.
+everyone the same garbled circuit, set of public keys, and ciphertexts
+while keeping the garbler's coins hidden. The ciphertexts deliver
+shares of input labels to committee members and output pads to recipients. The sampler input $\SampleDesc_s$ encodes a
+circuit $\SampleCircuit_s$ that fixes $F_s$ (the function to compute),
+the parties assigned to help compute it, the registered encryption
+keys used to encrypt the shares and pads (the parties' \emph{delivery keys}),
+and a nonce $Q_s$.  In the ideal sampler the coins are independent across distinct inputs.
 
 A separate sample supplies encrypted shares of $Q_s$ to a fresh committee.
 The committee releases $Q_s$ only after the other fields are fixed, keeping the

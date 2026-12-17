@@ -24,19 +24,22 @@ the first $\lambda$ bits of the tape used to generate the nonce
 committee's encrypted shares. If a previous query already generated
 that sample, the simulator has the original tape.
 
-Before any honest member releases its key, the simulator
-\emph{reserves} the sampler input $\SampleDesc_s$, which is now
-complete after $Q_s$ has been added. This means it records that the
-source should simulate the garbled round on this exact input.
-Any input that has not been reserved gets an ordinary sample.
-On the first query for the reserved input, the simulator constructs a simulated sampler output. It uses the adaptive garbling simulator to prepare
+With $Q_s$ the simulator can now form the complete sampler input
+$\SampleDesc_s$. Before any honest member releases its key, the simulator
+\emph{reserves $\SampleDesc_s$ for programming}. On the first query for
+this input, the private source returns a simulated garbled round.
+Unreserved inputs get ordinary samples. The universal sampler's $\SimRO$
+handles the corresponding programming of the random oracle.
+
+The private source uses the adaptive garbling simulator to prepare
 \[
    (\GC_s,\tau_s)\sample\SimGarble(1^\lambda,\Topo(C_s)).
 \]
 For each label committee with initially corrupt set $I$, it runs
 $(u_I,\tau)\sample\SimShare(I)$ and encrypts those members' shares $u_I$.
-It retains $\tau$ for that committee.  Each honest member's packet is
-the ciphertext prepared with its delivery key by receiver non-committing encryption (NCE).
+It retains $\tau$ for that committee.  For each honest member it uses the
+ciphertext prepared together with that member's delivery key by
+receiver non-committing encryption (NCE).
 In the same way, the simulator prepares a ciphertext for each honest output recipient (that in real life would contain a one-time pad for its private output). For a corrupt recipient it encrypts an actual pad. Finally, it constructs a
 fresh full-NCE public key for each input provider.
 
@@ -81,8 +84,8 @@ public key determine which committee will speak for each wire $w$.
 For that committee the simulator calls
 $\SimOpenShare(\tau,\langle\GarbleAux,\widehat L_w\rangle)$
 to obtain the remaining shares (Definition~\ref{def:sharing-simulation}).
-Using receiver NCE, it explains each honest member's packet as its resulting
-share \emph{before} that member posts its key.
+Using receiver NCE, it explains each honest member's ciphertext as
+an encryption of that member's share \emph{before} the member posts its key.
 Reconstruction therefore releases only one encoding $X_s$.  The other
 committee's honest members remain silent.  Figure~\ref{fig:sim-synchronous-new},
 step~4(a), gives the calls just before release. Section~\ref{sec:sim-new}

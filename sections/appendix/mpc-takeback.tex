@@ -17,7 +17,7 @@ speaker's posting. The committee keys registered in
 Figure~\ref{fig:new-ledger-parameters} already let readers check
 each release. After corruption the adversary can suppress the posted
 key. To change the decrypted share, it would have to supply a key that
-passes $\VerifySK$ and decrypts the member's packet differently
+passes $\VerifySK$ and decrypts the member's ciphertext differently
 (Definition~\ref{def:verify-sk}).
 
 \paragraph{Releasing a nonce or label.}
@@ -40,19 +40,19 @@ There are three changes to the argument.
   the verifiable scheme. In the hybrid with genuine registered keys,
   embed the verification game's $(\pk,\sk)$ at a guessed computation
   registration. For each accepted replacement $\sk'$ at this position,
-  let $c$ be the packet and $\delta$ the reader's decryption tape.
+  let $c$ be the member's ciphertext and $\delta$ the reader's decryption tape.
   If $\Dec(\sk',c;\delta)\ne\Dec(\sk,c;\delta)$, submit
   $\ClaimKey(\sk',c,\delta)$. This wins the verification game.
   There are only polynomially many registrations and decryptions to check.
   Here even a single corrupt member's share has the first-stage
   distribution of $\SimShare(\{i\})$, independent of the shared value,
-  and its packet uses fresh encryption coins. With the genuine keys,
-  decryption correctness applies to all these packets before the
+  and its ciphertext uses fresh encryption coins. With the genuine keys,
+  decryption correctness applies to all these ciphertexts before the
   adversary chooses which postings survive.
   Any $t+1$ correct shares suffice for reconstruction
   (Section~\ref{sec:secret-sharing}). The release check in the hybrids
-  should therefore test for a change in a packet's decryption under an
-  accepted key.
+  should therefore test for a change in the decryption of a ciphertext under
+  an accepted key.
   A missing quorum causes the prescribed abort in every hybrid.
   \item[Fixing the inputs.]
   In step~4(a), scan the surviving postings from step~3 in ledger order.

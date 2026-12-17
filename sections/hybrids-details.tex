@@ -70,7 +70,7 @@ $\BadDecryption$ & $H_3$ & Check genuine input and state encryptions before rest
 
 The $\lambda$-bit encoding of $s$ accommodates every polynomial
 number of rounds for all sufficiently large $\lambda$.
-In the reductions enforce the scheduling, delivery and input conventions of
+In the reductions enforce the scheduling and input conventions of
 Theorem~\ref{thm:yaso-mpc-new} on each prefix, scoring zero on a
 violation. The experiment sees the registrations, notices, corruptions,
 ticks and input requests. In particular it can test the deadline for
@@ -123,14 +123,14 @@ for each $(w,b)$ from $e_s$. It calls $\Deliveries.\Packet$ with
 $\eta(u_i)$ at every position. Its $\Open$ binds the selected
 committees' honest keys using these same shares.
 
-\paragraph{Restoring registered keys and packets.}
+\paragraph{Restoring registered keys and ciphertexts.}
 In $H_6$, $\Deliveries_1.\Register$ uses $\Gen$ of
 Figure~\ref{fig:new-ledger-parameters}. For an application registration
 the internal task makes this draw in place of $\PID_\Pi$ and passes
 the resulting pid and secret key to the simulated ledger. Thus there
 is one draw and one duplicate decision. $\Bind$ returns the genuine
 receiver key and $\Packet(P,m)$ returns a fresh $\RNCE.\Enc(\ncek_P,m)$.
-Every packet now has a specified plaintext.
+At each call to $\Packet$, the share or pad to encrypt is now known.
 
 \paragraph{Returning to the protocol.}
 $H_7$ runs the ledger and parties of Figures~\ref{fig:explicit-ledger}
@@ -281,8 +281,8 @@ Under input and state encryption correctness,
 First omit the new test. Couple the state encryption coins at preparation
 and use them at step~4(a) in both experiments. The simulated garbling
 does not inspect them. If a recipient is already corrupt at preparation,
-both experiments encrypt the same uniform pad. Otherwise the reserved
-packet is independent of the pad. For each such recipient let
+both experiments encrypt the same uniform pad. Otherwise the ciphertext
+prepared at registration is independent of the pad. For each such recipient let
 $y=\ysec_{s,j}$, $r=r_{s,j}$ and $z=(\MaskedOutputs_s)_j$.
 \[
 \begin{array}{@{}lll@{}}
@@ -348,7 +348,7 @@ is the empty list, and for $s>2$ step~6(a) uses exactly the published
 prefix through $s-2$. The application registrations occur in the same
 order and every assignment takes the next unused pids in provider
 then recipient order. Thus $\Announce()$ succeeds with the same
-$F_s,\boldsymbol\pid_s$ of Figure~\ref{fig:new-role-assignment}.
+$F_s,\pidvec_s$ of Figure~\ref{fig:new-role-assignment}.
 Each still-honest provider receives its notice on its turn in step~1,
 2 or~6. Its next tick occurs no later than its posting turn in step~3.
 The timely-input condition gives it exactly one input by then.
@@ -406,7 +406,7 @@ without opening. The ideal and real games yield $\Sharing_0$ and
 $\Sharing_1$, respectively, with identical distributions for both scores.
 \end{proof}
 
-\begin{lemma}[Delivery keys and packets]\label{lem:new-deliveries}
+\begin{lemma}[Delivery keys and ciphertexts]\label{lem:new-deliveries}
 Under receiver NCE with tape exposure (Definition~\ref{def:receiver-nce}),
 $|p_5-p_6|\le\negl(\lambda)$.
 \end{lemma}
@@ -426,14 +426,15 @@ A rejected key requires no further calls. For an accepted pid $P$ run
  &(\sk^{\mathsf{del}}_P,\cdot)\gets\CorruptReceiver().
 \end{array}
 \]
-Use $D_P$ for the target packet, reuse a fixed key on further bindings,
-and use public encryption for any packet after a binding-first call.
+Use $D_P$ for the target ciphertext and reuse the receiver key on
+subsequent calls to $\Bind$. If $\Bind$ comes first, use public
+encryption for any subsequent call to $\Packet$.
 
-When the packet comes first, $m$ is known from $\Sharing_1$ or
+When $\Packet$ comes first, $m$ is known from $\Sharing_1$ or
 $\OutputPads_1$. Each pid has at most one role, so any later binding
-opens that same plaintext. Binding first covers initial corruption
-($\beta=1$), nonce members and application corruption before a packet
-exists. The actual nonce sample always uses public encryption. If an
+opens that same plaintext. $\Bind$ comes first for initially corrupt
+members ($\beta=1$), nonce members and application parties corrupted
+before $\Packet$ is called for them. The actual nonce sample always uses public encryption. If an
 honest recipient receives a result before corruption, the ideal task
 delivers it directly. The reduction needs the receiver key to replay
 the private decryption only on corruption. Public recovery of a selected
@@ -573,7 +574,7 @@ discard it on rejection. This preserves the genuine distribution. For a uniforml
 chosen switch $i$, use $\GetPublicKey()$ at registration and
 $\EncryptMessage(\eta(v_i))$ for share $v_i$ at the first source lookup
 of this block's coin description. The additional stop ensures that all
-its keys are then registered. Cache the packets and retain the nonce
+its keys are then registered. Cache the ciphertexts and retain the nonce
 $q$ from the first $\lambda$ tape bits. Run $\SimSetup$, $\SimRO$ and
 all earlier tests locally, returning only the cached sample to source
 callers. Other descriptions, even arbitrary circuits containing the
@@ -587,10 +588,10 @@ with loss $n$.
 
 At the first coin lookup the initially corrupt set $I$ is fixed.
 If $|I|>t$ the score is zero by $\BadCommittee$. Otherwise, after the
-switches, the honest packets were fixed before this lookup and the
-first reply to $\ShareSecret(I,\iota(q))$ has exactly the law of the
+switches, the ciphertexts for honest members were fixed before this
+lookup and the first reply to $\ShareSecret(I,\iota(q))$ has exactly the law of the
 shares from $\SimShare(I)$ (Definition~\ref{def:sharing-simulation}).
-Thus we can produce even the corrupt members' packets before drawing
+Thus we can produce even the corrupt members' ciphertexts before drawing
 $q$ and defer that draw until the reservation test. Each earlier
 entry of $T$, including those preceding the coin lookup, specifies
 at most one candidate for the nonce field of $\SampleDesc_s$.
@@ -609,8 +610,9 @@ very declaration. The agreement argument below accounts for any
 earlier divergence due to a local computation.
 
 \paragraph{Recovering shares.}
-Up to the first failure in $H_6$, the public packets agree with the
-private source. Every initially honest member of a speaking committee
+Up to the first failure in $H_6$, the publicly sampled ciphertexts
+agree with those returned by the private source. Every initially honest
+member of a speaking committee
 posts its key before it can be corrupted, and the posting remains on
 the ledger. Except with negligible probability every such key verifies,
 by completeness in Definition~\ref{def:verify-sk} summed over all
@@ -621,12 +623,13 @@ Guess the computation registration attempt and use the verification
 game's $(\pk,\sk)$ there. These keys suffice even on corruption, since
 the shell discloses the registration message and the party's coins,
 never the ledger's key-generation tape. At each recovery use the
-reader's actual tape $\delta$ for both decryptions of its packet $c$.
+reader's actual tape $\delta$ for both decryptions of the member's
+ciphertext $c$.
 If $\RNCE.\Dec(\sk',c;\delta)\ne\RNCE.\Dec(\sk,c;\delta)$, submit
 $\ClaimKey(\sk',c,\delta)$ to win. The guess costs a polynomial factor.
 
 For genuine-key correctness, fix a registration attempt, source cache
-miss, packet position, decryption call and public lengths. For this
+miss, ciphertext position, decryption call and public lengths. For this
 one position $i$ generate the sharing by $\SimShare(\{i\})$ followed
 by $\SimOpenShare$ on the source secret. This is exact since $t\ge1$
 (Definition~\ref{def:sharing-simulation}). Thus we can draw the
@@ -663,10 +666,13 @@ The genuine tuple and encoding have the prescribed formats.
 Induct on the schedule instructions and application requests of
 Figure~\ref{fig:explicit-executions}. Use the same registration keys,
 corruption bits, party coins and oracle simulation up to the first
-difference. On each successful registration the public reply comes
-first in both executions. On resumption the same pid is announced
-for an application registration and the same corruption bit controls
-the computation party's shell. The argument in
+difference. Both ledgers ignore the same duplicate requests.
+On each successful registration both append
+the same $(\Register,\pk,\Class)$, so an adversarial $\Read()$ sees
+the same entry. For an application registration the dummy party in
+$H_6$ and $P_{\pk}$ in $H_7$ both output $\pk$. For a computation
+registration the shell discloses the same registration message if
+$\beta=1$, and the party is silent if $\beta=0$. The argument in
 Lemma~\ref{lem:new-garbling} gives agreement of the role
 assignments, notices, input selection and circuit result on the common
 prefix. A first discrepancy at a public sample or release is covered

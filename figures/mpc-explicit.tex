@@ -9,12 +9,12 @@ Write $\MPCLedger_{\le k}$ for its prefix through I/O round $k$, empty for $k\le
 The register
 $\PendingOutput[\pid]$ holds one notice or private result for delivery, or $\bot$.
 At a registered honest $\pid$, append every caller request to $\CallerMessages[\pid]$.
-Two-part deliveries use Section~\ref{sec:new-mpc-realization}.
 \begin{description}
   \item[$\Register()$ from the adversary.]
-    Sample $(\pid,\PIDtrp)\sample\PID(1^\lambda)$. Reject a repeated
-    pid. Append $\pid$ to $\RegisteredPids$ and set $\PendingOutput[\pid]\gets\bot$ and $\CallerMessages[\pid]\gets()$.
-    Give $(\pid,\PIDtrp)$ to the adversary. On resumption output $\pid$ to the party with that pid.
+    Sample $(\pid,\PIDtrp)\sample\PID(1^\lambda)$. If $\pid\in\RegisteredPids$,
+    return $\bot$ to the adversary. Append $\pid$ to $\RegisteredPids$ and set $\PendingOutput[\pid]\gets\bot$ and $\CallerMessages[\pid]\gets()$.
+    Give $(\pid,\PIDtrp)$ to the adversary. When the adversary returns control
+    with an empty message, output $\pid$ to the party with that pid.
   \item[$\Announce()$ from the adversary.]
     Let $s=\EvalsAnnounced+1$. Require $\EvalsPublished\ge s-2$.
     Compute $F_s=G(s,\MPCLedger_{\le s-2})$ and let
@@ -22,13 +22,13 @@ Two-part deliveries use Section~\ref{sec:new-mpc-realization}.
     Require $|\RegisteredPids|\ge\RolesAssigned+\NumInputRoles_s+\NumOutputRoles_s$.
     With $\pid_i$ the $i$th registered pid, set
     \[
-      \boldsymbol{\pid}^{\mathsf{in}}_s=(\pid_{\RolesAssigned+a})_{a\in[\NumInputRoles_s]},
+      \pidvec^{\mathsf{in}}_s=(\pid_{\RolesAssigned+a})_{a\in[\NumInputRoles_s]},
       \qquad
-      \boldsymbol{\pid}^{\mathsf{out}}_s=(\pid_{\RolesAssigned+\NumInputRoles_s+j})_{j\in[\NumOutputRoles_s]}.
+      \pidvec^{\mathsf{out}}_s=(\pid_{\RolesAssigned+\NumInputRoles_s+j})_{j\in[\NumOutputRoles_s]}.
     \]
     Set $\EvalsAnnounced\gets s$ and
-    $\RoundNotice=(s,F_s,\boldsymbol{\pid}_s)$, where
-    $\boldsymbol{\pid}_s=(\boldsymbol{\pid}^{\mathsf{in}}_s,\boldsymbol{\pid}^{\mathsf{out}}_s)$.
+    $\RoundNotice=(s,F_s,\pidvec_s)$, where
+    $\pidvec_s=(\pidvec^{\mathsf{in}}_s,\pidvec^{\mathsf{out}}_s)$.
     For each $a\in[\NumInputRoles_s]$, set $x_{s,a}\gets\bot$ and
     $\PendingOutput[\pid^{\mathsf{in}}_{s,a}]\gets\RoundNotice$.
     Give $\RoundNotice$ to the adversary.
@@ -60,7 +60,7 @@ Two-part deliveries use Section~\ref{sec:new-mpc-realization}.
       \qquad \xpub_s\gets(\xpub_{s,a})_{a\in[\NumInputRoles_s]}.
     \]
     Set $\EvalsCompleted\gets s$.
-    Give $(s,\xpub_s,\ypub_s)$ to the adversary, followed by
+    In one reply give the adversary $(s,\xpub_s,\ypub_s)$ followed by
     $(s,j,\ysec_{s,j})$ for each corrupt recipient, in increasing $j$.
   \item[$\Publish()$ from the adversary.]
     Require $\EvalsPublished<\EvalsCompleted$. Set $s=\EvalsCompleted$
@@ -71,8 +71,8 @@ Two-part deliveries use Section~\ref{sec:new-mpc-realization}.
     $\PendingOutput[\pid]\ne\bot$. Set $\Output\gets\PendingOutput[\pid]$
     and $\PendingOutput[\pid]\gets\bot$. Output $\Output$ to $\pid$.
   \item[$\Read()$ or a status query at an honest $\pid$.]
-    Give $(\CallerActivation,\pid)$ to the adversary. On resumption
-    return $\MPCLedger$ for a read or the corruption status for a status query.
+    Give $(\CallerActivation,\pid)$ to the adversary. When the adversary returns
+    control with an empty message, return $\MPCLedger$ for a read or the corruption status for a status query.
   \item[On corruption of $\pid\in\RegisteredPids\setminus\CorruptPids$.]
     Add $\pid$ to $\CorruptPids$. Give the adversary
     $\CallerMessages[\pid]$ in arrival order and $(s,j,\ysec_{s,j})$ for each completed

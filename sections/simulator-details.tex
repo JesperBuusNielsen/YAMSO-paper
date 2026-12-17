@@ -24,15 +24,15 @@ instructions are those of the protocol.
 Figure~\ref{fig:new-public-data}, item numbers to Definition~\ref{def:new-round-sample}.}
 \label{tab:sim-hooks-new}
 \centering\small\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{.17\linewidth}>{\raggedright\arraybackslash}p{.30\linewidth}>{\raggedright\arraybackslash}p{.28\linewidth}@{}}
-Hook & Location & Simulator & Protocol\\\hline
-$\Sampling$ & $\CRS$, every oracle query & Simulate $U,H$. Reserve in steps 1, 2 and 6. & Run $\Setup^H$ and answer with $H$.\\
-$\InputEncryption$ & Item 1, steps 3--4 & Prepare a ciphertext and explain it on corruption. & Encrypt the secret input.\\
-$\StateCiphertext$ & Item 2, step 4 & Encrypt $0^{\nu_s}$. & Encrypt $\sigma_s$.\\
-$\OutputPads$ & Item 2, step 4 & Choose a masked string for an honest recipient. & Mask the result with a fresh pad.\\
-$\Garbling$ & Item 2, step 4 & Use the topology and the desired result. & Garble $C_s$ and encode $\InputBits_s$.\\
-$\Sharing$ & Item 3, step 4 & Complete the selected sharings at release. & Share both labels at preparation.\\
-$\Deliveries$ & $\Gen$, item 3 & Prepare a ciphertext with each key and explain its plaintext later. & Encrypt each share or pad under its recipient's key.
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{.17\linewidth}>{\raggedright\arraybackslash}p{.28\linewidth}>{\raggedright\arraybackslash}p{.30\linewidth}@{}}
+Hook & Location & Protocol & Simulator\\\hline
+$\Sampling$ & $\CRS$, every oracle query & Run $\Setup^H$ and answer with $H$. & Simulate $U,H$. Reserve in steps 1, 2 and 6.\\
+$\InputEncryption$ & Item 1, steps 3--4 & Encrypt the secret input. & Prepare a ciphertext and explain it on corruption.\\
+$\StateCiphertext$ & Item 2, step 4 & Encrypt $\sigma_s$. & Encrypt $0^{\nu_s}$.\\
+$\OutputPads$ & Item 2, step 4 & Mask the result with a fresh pad. & Choose a masked string for an honest recipient.\\
+$\Garbling$ & Item 2, step 4 & Garble $C_s$ and encode $\InputBits_s$. & Use the topology and the desired result.\\
+$\Sharing$ & Item 3, step 4 & Share both labels at preparation. & Complete the selected sharings at release.\\
+$\Deliveries$ & $\Gen$, item 3 & Encrypt each share or pad under its recipient's key. & Prepare a ciphertext with each key and explain its plaintext later.
 \end{tabular}
 \end{table}
 
@@ -40,24 +40,33 @@ $\Deliveries$ & $\Gen$, item 3 & Prepare a ciphertext with each key and explain 
 The simulated ledger uses Figure~\ref{fig:sim-parameters-new} in place
 of Figure~\ref{fig:new-ledger-parameters}. It obtains each application
 pid from $\FMPC.\Register()$ and generates computation pids locally.
-First the simulator returns the public key to $\mathcal Z$.
-On resumption the ideal task announces an application pid through
-its dummy party (Section~\ref{sec:new-mpc-realization}).
+The simulator records each accepted registration in $L$ and
+initializes $P_{\pk}$ with the private registration message.
+For an application party, $\FMPC$ announces the pid through the
+dummy party (Section~\ref{sec:new-mpc-realization}).
 A simulated decryption key can initially be missing, written $\_$.
 The simulator fills this entry in the private registration message
 before the party first posts the key or the shell discloses it.
 
 \paragraph{Where to change a sample.}
 The environment can evaluate $\Sample$ on its own as soon as it learns
-$Q_s$. Waiting for a party to sample in step~2(a) or~3(a) may therefore
-be too late. Instead $\mathcal S$ runs the sampler simulators
-$\SimSetup$ and $\SimRO$ of Section~\ref{sec:universal-samplers}
-with the private source of Figure~\ref{fig:sim-source-new}.
-When the roles of $F_s$ are assigned, $\mathcal S$ learns $Q_s$ from
-the source's random tape for the nonce sample. It \emph{reserves}
-$\SampleDesc_s$ by recording which exact description the source should
-simulate for $s$. This happens before the first honest nonce key is
-posted. Whoever first asks for the garbling, the public computation
+$Q_s$. The simulator $\mathcal S$ must tell the private source which
+description to simulate before the first lookup fixes the sample.
+An oracle query in the environment's evaluation can already trigger
+that lookup. Waiting for a party to sample in step~2(a) or~3(a) may
+therefore be too late.
+
+$\mathcal S$ runs $\SimSetup$ and $\SimRO$ of
+Section~\ref{sec:universal-samplers} with the private source of
+Figure~\ref{fig:sim-source-new}. When the roles of $F_s$ are assigned,
+$\mathcal S$ learns $Q_s$ from the source's random tape for the nonce
+sample. Before the first honest nonce key is posted, $\mathcal S$
+\emph{reserves $\SampleDesc_s$ for programming} (see
+\hyperref[newhook:reserve]{$\Sampling_0.\Reserve(s)$ on
+page~\pageref*{newhook:reserve}}). On the first query for this description,
+the private source returns a simulated garbled round. The universal
+sampler's $\SimRO$ handles the corresponding programming of the random
+oracle. Whoever first asks for the garbling, the public computation
 remains $\Sample^H(U,\SampleDesc_s)$.
 
 Only the garbling description is reserved. The nonce sample contains
@@ -66,11 +75,12 @@ $\mathcal S$ prepares ciphertexts for both labels of each wire before
 it knows which one to release. It completes the selected sharings in
 step~4(a).
 
-The first private lookup of $\SampleDesc_s$ fixes all packets, even
-if no party has yet evaluated $\Sample$. Consider a recipient still
-honest at that lookup but corrupted before step~4(a). The simulator
-chooses a fresh pad, gives the adversary a key opening the existing
-packet to that pad, and uses the same pad in step~4(a).
+The first private lookup of $\SampleDesc_s$ fixes the ciphertexts
+for the label committees and output recipients, even if no party has
+yet evaluated $\Sample$. Consider a recipient $j$ still honest at
+that lookup but corrupted before step~4(a). The simulator chooses a
+fresh pad, gives the adversary a key opening $\OutputPackets_{s,j}$
+to that pad, and uses the same pad in step~4(a).
 
 \input{figures/simulator}
 
@@ -127,8 +137,8 @@ late as the first disclosure of the receiver key. If it needs the key
 first, it explains the unused ciphertext as an encryption of zero.
 \begin{description}
   \item[$\Deliveries_0.\Register(\Class)$.]
-  For $\Application$, call $\FMPC.\Register()$ and pass a rejection
-  back to the ledger. On success take $P=(\ncek_P,\sigvk_P)$ and
+  For $\Application$, call $\FMPC.\Register()$. On reply $\bot$,
+  ignore the registration request. On success take $P=(\ncek_P,\sigvk_P)$ and
   $(\widetilde c_P,\tau_P,\sigsk_P)=\PIDtrp_P$ from its reply.
   Return $(P,(\_,\sigsk_P))$.
   For $\Computation$, draw
@@ -165,20 +175,20 @@ the simulator has its original tape.
      Run $(a,\SimState_U)\sample\SimRO^{\SimSample}(\SimState_U,q)$
      and return $a$. Use the same state for the environment's queries
      and the public evaluations of $\Sample$.
-  \item[$\Sampling_0.\Reserve(s)$.]
+  \item[$\Sampling_0.\Reserve(s)$.]\phantomsection\label{newhook:reserve}
      On assignment of the roles of $F_s$, set
      $d=\CoinCircuit_{\boldsymbol\pk^{\mathsf{coin}}_s}$ and call $\SimSample(d)$.
      By Definition~\ref{def:new-coin}, $\omega_d=(Q_s,\rho)$ with
      $|Q_s|=\lambda$. Use the first $\lambda$ bits whether this
      call produced a new sample or returned a previous one. Record
      \[
-       \SampleDesc_s=\SampleCircuit_s[\sid,Q_s,F_s,\boldsymbol\pid_s,\boldsymbol\pk_s],
+       \SampleDesc_s=\SampleCircuit_s[\sid,Q_s,F_s,\pidvec_s,\boldsymbol\pk_s],
        \qquad R[\SampleDesc_s]\gets s.
      \]
      For every initially honest nonce member $P$ call
      $\Deliveries_0.\Bind(P,0^{\ell_{\mathsf{del}}})$.
      Here zero explains the unused registration ciphertext.
-     The actual nonce packets come from $\Coin.\Prepare$.
+     $\Coin.\Prepare$ supplies the ciphertexts for the nonce shares.
 \end{description}
 
 \paragraph{Provider inputs.}\phantomsection\label{newhook:input-encryption}
@@ -244,7 +254,7 @@ choose either the pad or the masked result first.
     Otherwise draw $M_{s,j}\sample\bits^{d_{s,j}}$.
     Return $\MaskedOutputs_s=(M_{s,j})_{j\in[\NumOutputRoles_s]}$.
   \item[$\OutputPads_0.\Corrupt(s,j)$.]
-    If the packet has yet to be prepared, call
+    If $\OutputPackets_{s,j}$ is unset, call
     $\Deliveries_0.\Bind(P,0^{\ell_{\mathsf{del}}})$ and return.
     If evaluation has taken place, use the result supplied on
     corruption to set $r_{s,j}=M_{s,j}\oplus\ysec_{s,j}$.
@@ -268,7 +278,7 @@ with the public recovery and evaluation.
 \paragraph{Label committees.}\phantomsection\label{newhook:sharing}
 For committee $(w,b)$ in I/O round $s$, let $I$ be the indices with
 $\beta=1$ at registration. These members already know their keys and
-can decrypt their packets as soon as the sample appears.
+can decrypt their ciphertexts as soon as the sample appears.
 \begin{description}
   \item[$\Sharing_0.\Prepare(s)$.]
     For each $(w,b)$ independently, draw
