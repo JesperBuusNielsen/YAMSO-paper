@@ -178,9 +178,12 @@ $\ell_{s,a}$ and a public string of length at most $b_{\mathsf{pub}}(\lambda)$,
 the task's public polynomial bound. Its input is the pair
 $x_{s,a}=(\xsec_{s,a},\xpub_{s,a})\in\mathcal X_{s,a}$, where
 $\mathcal X_{s,a}=\bits^{\ell_{s,a}}\times\bits^{\le b_{\mathsf{pub}}(\lambda)}$.
-Write $\xsec_s$ and $\xpub_s$ for the vectors in provider order. Then
+Write $\xsec_s$ and $\xpub_s$ for the vectors in provider order.
+The MPC ledger $\MPCLedger$ lists the public inputs and output
+$(\xpub_i,\ypub_i)$ of each published I/O round $i$, in order.
+Write $\MPCLedger_{\le k}$ for its prefix through I/O round $k$. Then
 \[
- F_s=G\bigl(s,(\xpub_i,\ypub_i)_{1\le i\le s-2}\bigr),
+ F_s=G(s,\MPCLedger_{\le s-2}),
  \qquad
  (\sigma_s,\ysec_s,\ypub_s)=F_s(\sigma_{s-1},\xsec_s).
 \]
@@ -188,7 +191,7 @@ Here $\ysec_{s,j}$ is the private result for recipient $j\in[\NumOutputRoles_s]$
 and $\ypub_s$ is one public output. We assume compatible state lengths and public polynomial
 size bounds. The two-round offset lets the protocol prepare
 $F_{s+1}$ before $F_s$ produces the state to be passed to it.
-The public history is empty for $s=1,2$. An application that needs
+For $s=1,2$, the prefix supplied to $G$ is empty. An application that needs
 the latest public output to choose its next circuit can interleave its
 computations with identity circuits that simply carry the state forward.
 
@@ -196,7 +199,7 @@ Only application pids register with $\FMPC$. On registration, the
 functionality runs $(\pid,\PIDtrp)\sample\PID(1^\lambda)$ to generate a
 new identifier and a registration trapdoor. It gives the pair to the
 adversary and outputs $\pid$ to the party with that pid.
-At an honest application pid the caller may request $\Read()$. It may
+At an honest application pid, $\Read()$ returns $\MPCLedger$. The caller may
 also give an input at a provider's pid after
 receiving its notice for round $s$. It gives at most one $\Input(s,x)$
 there, with $x\in\mathcal X_{s,a}$ for the assigned provider $a$.
@@ -205,9 +208,11 @@ Figure~\ref{fig:explicit-mpc} gives the commands.
 \input{figures/mpc-explicit}
 
 \paragraph{Announcing a circuit.}
-The adversary can request $\Announce()$ at any time. Once the requisite
-public history and enough registrations are available, $G$ fixes the
-circuit and registration order fixes its participants. The functionality
+The adversary can request $\Announce()$ at any time. For I/O round $s$,
+once the MPC ledger
+contains the required prefix and enough pids have registered, $G$ fixes the
+circuit and registration order fixes its participants. Even if the adversary
+delays the announcement, $G$ uses only entries through I/O round $s-2$. The functionality
 gives the notice $(s,F_s,\boldsymbol{\pid}_s)$ to the adversary and
 queues it for each provider. The adversary chooses when each honest
 provider receives its notice by calling $\Deliver(\pid)$. An implementation can thus announce a
@@ -216,10 +221,10 @@ circuit as soon as its parties can identify it.
 \paragraph{Evaluating and delivering results.}
 The input of a provider that stays honest through evaluation is binding. A call to $\Eval()$ succeeds only once every still-honest
 provider has supplied its input. The functionality knows which pids
-are corrupt, so it can enforce this condition directly. Evaluation gives the public output and the corrupt recipients' results
-to the adversary. Its subsequent $\Publish()$ makes the public output
-available through $\Read()$ and queues the private results for delivery
-in any order. The two calls distinguish learning a result from making
+are corrupt, so it can enforce this condition directly. Evaluation gives
+$(s,\xpub_s,\ypub_s)$ and the corrupt recipients' results to the adversary.
+When the adversary calls $\Publish()$, $\FMPC$ adds $(\xpub_s,\ypub_s)$
+to $\MPCLedger$ and queues the private results for delivery in any order. The two calls distinguish learning a result from making
 it readable by the parties. For example, a rushing adversary can see the
 last postings needed to compute a result before the next ledger tick
 makes them visible in an honest party's snapshot.

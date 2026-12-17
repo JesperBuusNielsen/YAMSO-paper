@@ -68,7 +68,8 @@ $\sigma_s$.  If an honest recipient is later corrupted, its ideal
 record supplies $\ysec_{s,j}$, fixing the pad $r_{s,j}=z_{s,j}\oplus
 \ysec_{s,j}$. The ciphertext generated earlier for this party can be explained as containing $r_{s,j}$  by receiver NCE.
 
-Write $X_s=(\GarbleAux,\widehat L_1,\ldots,\widehat L_{m_s})$.
+Write $X_s=(\GarbleAux,\widehat L_1,\ldots,\widehat L_{\NumInputWires_s})$,
+where $\NumInputWires_s$ is the number of input wires of $C_s$.
 The incoming state ciphertext, public input records, and successor
 public key determine which committee will speak for each wire $w$.
 For that committee the simulator calls

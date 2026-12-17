@@ -186,7 +186,7 @@ encryption of $m$ and caches the result.
    Return this array and retain each committee's shares $u_I$ and state
    $\tau_{s,w,b}$.
  \item $\Open(s,x,X_s)$ parses
-   $X_s=(\GarbleAux,\widehat L_1,\ldots,\widehat L_{m_s})$.
+   $X_s=(\GarbleAux,\widehat L_1,\ldots,\widehat L_{\NumInputWires_s})$.
    For each $w$, put $b=x_w$, $I=I_{s,w,b}$, and sample
    \[
     (v_i)_{i\in[n]\setminus I}\sample

@@ -466,7 +466,7 @@ parameters, and bracketed values occupy fixed constant-gate positions.
     Its third is $\statepk_{s+1}$ in the nonempty fixed-width IND-CPA
     public-key encoding for $\nu_s$-bit messages.  Concatenating these
     fields in order, with providers in increasing index order, gives
-    $\InputBits_s\in\bits^{m_s}$.
+    $\InputBits_s\in\bits^{\NumInputWires_s}$.
     The output wires encode $(c_s,\MaskedOutputs_s,\ypub_s)\in
       \bits^{\kappa_s^{\mathsf{state}}}\times\bits^{\NumOutputRoles_s}
       \times\bits^{\ell_s^{\mathsf{pub}}}$.
@@ -499,7 +499,7 @@ parameters, and bracketed values occupy fixed constant-gate positions.
 \label{fig:round-circuit}
 \end{figure}
 
-The $m_s$ input wires are served by $\Labels$.
+The $\NumInputWires_s$ input wires are served by $\Labels$.
 Public application inputs $\xpub_s$ are processed outside this circuit.
 The state-transfer key pair for round $s$ uses message length
 $\nu_{s-1}$, so the successor's key is configured for $\nu_s$.
@@ -540,7 +540,7 @@ Encoded public parameters:
     Write $\ncek^{\mathsf{out}}_{s,j}$ for recipient $j$'s RNCE key.
   \item[Label committees.]
     The array $\boldsymbol{\pk}_s=
-      (\boldsymbol{\pk}_{s,w,b})_{w\in[m_s],\,b\in\bits}$,
+      (\boldsymbol{\pk}_{s,w,b})_{w\in[\NumInputWires_s],\,b\in\bits}$,
     with each entry an ordered vector of $n$ RNCE public keys,
     as required by $\Labels.\Prepare$.
 \end{description}
@@ -638,7 +638,7 @@ Parameter: committee size $n$.
     Input: a ledger snapshot at tick $j$; the next circuit $F_s$, where
     $s=|\Roles|+1$; and the ordered list $\Roles$ of earlier allocations.
     Circuit $F_s$ specifies $\NumInputRoles_s$ input providers and $\NumOutputRoles_s$ private output
-    recipients.  Let $m_s$ be the number of input wires of its augmented
+    recipients.  Let $\NumInputWires_s$ be the number of input wires of its augmented
     circuit in Figure~\ref{fig:round-circuit}.
     Output: $\Roles$, extended by this round's allocation if enough
     registrations are available.
@@ -646,17 +646,17 @@ Parameter: committee size $n$.
       \item From the $\Register$ records in $L_j$, form the application
         and computation pid lists, each in registration order.  Remove
         pids already allocated in $\Roles$.  If fewer than $\NumInputRoles_s+\NumOutputRoles_s$
-        application pids or $n(1+2m_s)$ computation pids remain, return
+        application pids or $n(1+2\NumInputWires_s)$ computation pids remain, return
         $\Roles$.
       \item Take the first $\NumInputRoles_s+\NumOutputRoles_s$ remaining application pids.  Their
         first $\NumInputRoles_s$ entries form $\boldsymbol{\pid}^{\mathsf{in}}_s$,
         and the next $\NumOutputRoles_s$ form $\boldsymbol{\pid}^{\mathsf{out}}_s$,
         following the input-provider and private-output-wire order in $F_s$.
-      \item Take the first $n(1+2m_s)$ remaining computation pids.
+      \item Take the first $n(1+2\NumInputWires_s)$ remaining computation pids.
         The first $n$ form $\boldsymbol{\pk}^{\mathsf{coin}}_s$.
         Split the remainder into blocks of $n$, forming
         $\boldsymbol{\pk}_{s,w,b}$ in the order
-        $(w,b)=(1,0),(1,1),\ldots,(m_s,0),(m_s,1)$.
+        $(w,b)=(1,0),(1,1),\ldots,(\NumInputWires_s,0),(\NumInputWires_s,1)$.
         Write $\boldsymbol{\pk}_s$ for this array.
       \item Set $\AllocRound_s=j$, append
         \[

@@ -4,7 +4,8 @@
 Fix $\sid,\lambda,G$ and a PPT pid generator $\PID$. Initialize the ordered
 list $\RegisteredPids$ and the set $\CorruptPids$ to empty, put
 $\EvalsAnnounced=\EvalsCompleted=\EvalsPublished=0$ and $\sigma_0=\epsilon$.
-The MPC ledger is the sequence $\MPCLedger=(\ypub_i)_{1\le i\le\EvalsPublished}$.
+The MPC ledger is $\MPCLedger=(\xpub_i,\ypub_i)_{1\le i\le\EvalsPublished}$.
+Write $\MPCLedger_{\le k}$ for its prefix through I/O round $k$, empty for $k\le0$.
 The register
 $\PendingOutput[\pid]$ holds one notice or private result for delivery, or $\bot$.
 On each caller request at a registered honest $\pid$, append the request to $\CallerMessages[\pid]$.
@@ -15,7 +16,7 @@ On each caller request at a registered honest $\pid$, append the request to $\Ca
     Give $(\pid,\PIDtrp)$ to the adversary and output $\pid$ to the party with that pid.
   \item[$\Announce()$ from the adversary.]
     Let $s=\EvalsAnnounced+1$. Require $\EvalsPublished\ge s-2$.
-    Compute $F_s=G(s,(\xpub_i,\ypub_i)_{1\le i\le s-2})$ and let
+    Compute $F_s=G(s,\MPCLedger_{\le s-2})$ and let
     $\RolesAssigned=\sum_{i=1}^{s-1}(\NumInputRoles_i+\NumOutputRoles_i)$.
     Require $|\RegisteredPids|\ge\RolesAssigned+\NumInputRoles_s+\NumOutputRoles_s$.
     With $\pid_i$ the $i$th registered pid, set
@@ -79,8 +80,8 @@ On each caller request at a registered honest $\pid$, append the request to $\Ca
 \end{minipage}}
 \caption{The ideal functionality for ongoing MPC. A rushing adversary can learn
 the public result from the live ledger before honest parties can read it.
-Publication makes that result readable and the private results available for
-delivery, so an honest recipient can read the public result as soon as it
-receives its own.}
+Publication makes the pair $(\xpub_s,\ypub_s)$ readable and queues the
+private results, so an honest recipient can read the public result as soon
+as it receives its own.}
 \label{fig:explicit-mpc}
 \end{figure}
