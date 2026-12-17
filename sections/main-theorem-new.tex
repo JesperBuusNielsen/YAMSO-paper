@@ -1,0 +1,72 @@
+\section{Main Theorem and Simulator (NEW)}
+\label{sec:main-theorem-new}
+
+We compare the two executions of Figure~\ref{fig:explicit-executions}
+for the protocol $\Pi$ of Section~\ref{sec:construction-new}.
+In the real execution the ledger runs $\Gen$ to generate each application
+pid $(\ncek,\sigvk)$ (Figure~\ref{fig:new-ledger-parameters}).
+In the ideal execution $\FMPC$ uses the following generator to produce
+a pid of the same form together with a registration trapdoor.
+
+\paragraph{Application registration.}
+On input $1^\lambda$, $\PID_\Pi$ draws independently
+\[
+  (\widetilde{\ncek},\widetilde c,\SimState)
+    \sample\RNCE.\SimNCE(1^\lambda),
+  \qquad
+  (\sigvk,\sigsk)\sample\SigGen(1^\lambda),
+\]
+using the delivery-message length $\ell_{\mathsf{del}}$ of
+Section~\ref{sec:new-round-sample} for $\RNCE$. It returns
+$(\pid,\PIDtrp)$, where
+\[
+  \pid=(\widetilde{\ncek},\sigvk),
+  \qquad
+  \PIDtrp=(\widetilde c,\SimState,\sigsk).
+\]
+On registration, $\FMPC$ gives $(\pid,\PIDtrp)$ to the simulator.
+If the pid becomes an input provider, the simulator can sign its
+input record with $\sigsk$. For a recipient $j$ still honest when
+the sample for round $s$ is prepared, the simulator can set $\OutputPackets_{s,j}=\widetilde c$. If the recipient
+is corrupted after delivery, the simulator can use $\SimState$ to
+produce a key that decrypts $\widetilde c$ to
+$\PadToDelivery_{d_{s,j}}(r_{s,j})$.
+
+\paragraph{Public oracle.}
+In the real execution the ledger and the parties use the same public
+random oracle $H$ (Section~\ref{sec:universal-samplers}). The environment
+can query it through the dummy adversary. In the ideal execution the
+simulator answers these queries.
+
+\begin{theorem}[Ongoing MPC in the YASO model]
+\label{thm:yaso-mpc-new}
+Fix a task rule $G$ with the public bounds of Section~\ref{sec:new-mpc}
+and a constant $0\le p<1/2$ with efficiently samplable corruption bits. Use committee size $n=2\lambda+1$
+and sharing threshold $t=\lambda$.
+Assume the correctness and security properties of
+Section~\ref{sec:preliminaries} for adaptive universal sampling,
+adaptively private projective garbling, full NCE for inputs and
+receiver NCE for deliveries (both with tape exposure), one-time
+signatures, robust secret sharing with exact two-stage simulation,
+and IND-CPA state encryption. The receiver NCE scheme must also
+support public verification of decryption keys
+(Definition~\ref{def:verify-sk}).
+
+In the random-oracle model, the protocol $\Pi$ of
+Section~\ref{sec:construction-new} using
+$\FLedger[\CRS,\Gen,p]$ computationally UC-realizes
+$\FMPC[G,\PID_\Pi]$ of Figure~\ref{fig:explicit-mpc} in the sense of
+Section~\ref{sec:new-mpc-realization}. One PPT simulator $\mathcal S$
+suffices for all PPT environments $\mathcal Z$ obeying the
+scheduling, delivery and input conventions of
+Sections~\ref{sec:yaso-protocol-clock}--\ref{sec:new-mpc-realization}.
+In each ledger round, $\mathcal Z$ ticks every party registered at
+its start exactly once, in any order, and then ticks the ledger.
+After receiving a provider's notice $(s,F_s,\boldsymbol{\pid}_s)$,
+$\mathcal Z$ supplies exactly one valid $\Input(s,x)$ before that provider's
+next tick if the provider remains honest until then.
+
+Setup bounds the description, tape and output lengths of one sampling
+circuit. No polynomial bound on the number of I/O rounds need be given
+at setup.
+\end{theorem}

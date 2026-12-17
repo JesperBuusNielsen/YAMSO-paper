@@ -8,12 +8,13 @@ The MPC ledger is $\MPCLedger=(\xpub_i,\ypub_i)_{1\le i\le\EvalsPublished}$.
 Write $\MPCLedger_{\le k}$ for its prefix through I/O round $k$, empty for $k\le0$.
 The register
 $\PendingOutput[\pid]$ holds one notice or private result for delivery, or $\bot$.
-On each caller request at a registered honest $\pid$, append the request to $\CallerMessages[\pid]$.
+At a registered honest $\pid$, append every caller request to $\CallerMessages[\pid]$.
+Two-part deliveries use Section~\ref{sec:new-mpc-realization}.
 \begin{description}
   \item[$\Register()$ from the adversary.]
     Sample $(\pid,\PIDtrp)\sample\PID(1^\lambda)$. Reject a repeated
     pid. Append $\pid$ to $\RegisteredPids$ and set $\PendingOutput[\pid]\gets\bot$ and $\CallerMessages[\pid]\gets()$.
-    Give $(\pid,\PIDtrp)$ to the adversary and output $\pid$ to the party with that pid.
+    Give $(\pid,\PIDtrp)$ to the adversary. On resumption output $\pid$ to the party with that pid.
   \item[$\Announce()$ from the adversary.]
     Let $s=\EvalsAnnounced+1$. Require $\EvalsPublished\ge s-2$.
     Compute $F_s=G(s,\MPCLedger_{\le s-2})$ and let
@@ -38,7 +39,7 @@ On each caller request at a registered honest $\pid$, append the request to $\Ca
   \item[$\Input(s,\pid,x)$ from the adversary.]
     Require $\pid\in\CorruptPids$, $\EvalsCompleted<s\le\EvalsAnnounced$,
     $\pid=\pid^{\mathsf{in}}_{s,a}$ for some $a\in[\NumInputRoles_s]$, and
-    $x\in\mathcal X_{s,a}$. Set $x_{s,a}\gets x$.
+    $x\in\mathcal X_{s,a}$. Set $x_{s,a}\gets x$ and return control to the adversary.
   \item[$\Eval()$ from the adversary.]
     Let $s=\EvalsCompleted+1$. Require $s\le\EvalsAnnounced$, $\EvalsPublished=\EvalsCompleted$, and
     \[
@@ -69,9 +70,9 @@ On each caller request at a registered honest $\pid$, append the request to $\Ca
     Require $\pid\in\RegisteredPids\setminus\CorruptPids$ and
     $\PendingOutput[\pid]\ne\bot$. Set $\Output\gets\PendingOutput[\pid]$
     and $\PendingOutput[\pid]\gets\bot$. Output $\Output$ to $\pid$.
-  \item[$\Read()$ through an honest application pid $\pid$.]
-    Give $(\CallerActivation,\pid)$ to the adversary.
-    Return $\MPCLedger$ to the caller.
+  \item[$\Read()$ or a status query at an honest $\pid$.]
+    Give $(\CallerActivation,\pid)$ to the adversary. On resumption
+    return $\MPCLedger$ for a read or the corruption status for a status query.
   \item[On corruption of $\pid\in\RegisteredPids\setminus\CorruptPids$.]
     Add $\pid$ to $\CorruptPids$. Give the adversary
     $\CallerMessages[\pid]$ in arrival order and $(s,j,\ysec_{s,j})$ for each completed

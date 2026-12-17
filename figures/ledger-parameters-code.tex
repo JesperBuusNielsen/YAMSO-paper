@@ -1,0 +1,19 @@
+\textbf{Ledger parameters of $\Pi$\SimulatorOnly{ in the simulation}.}
+Use disjoint public-key encodings for the two classes and an $\RNCE$
+scheme with secret-key verification (Definition~\ref{def:verify-sk})
+for delivery-message length $\ell_{\mathsf{del}}$.
+\begin{description}
+  \item[$\CRS(1^\lambda)$.]
+    Sample $U\sample\ProtocolOrSimulator{\Setup^H(1^\lambda)}{\SimHookCall{sampling}{\Sampling_0.\Setup}()}$ and return $\crs=(U)$.
+  \item[$\Gen(1^\lambda,\crs,\Class)$.]
+    \ProtocolOrSimulator{Draw $(\ncek,\sk^{\mathsf{del}})\sample\RNCE.\KeyGen(1^\lambda)$.
+    If $\Class=\Computation$, return $(\ncek,\sk^{\mathsf{del}})$.
+    If $\Class=\Application$, draw $(\sigvk,\sigsk)\sample\SigGen(1^\lambda)$
+    and return $((\ncek,\sigvk),(\sk^{\mathsf{del}},\sigsk))$.}{%
+    Return $\SimHookCall{deliveries}{\Deliveries_0.\Register}(\Class)$.}
+\end{description}
+\SimulatorOnly{\SimAddition{\textbf{On resumption of registration.}
+    For an application registration resume $\FMPC$ to announce the pid.
+    For a computation key with $\beta=1$, call
+    $\SimHookCall{deliveries}{\Deliveries_0.\Bind}(\pk,0^{\ell_{\mathsf{del}}})$
+    before disclosing the registration message.}}

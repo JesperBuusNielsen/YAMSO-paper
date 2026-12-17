@@ -8,7 +8,7 @@ Boolean circuit $d$.  With public random oracle $H$, the two calls are
   U\sample\Setup^H(1^\lambda),
   \qquad p_d\gets\Sample^H(U,d).
 \]
-For fixed $U,H,d$ the sample is deterministic.  The scheme fixes polynomial
+For fixed $U,H,d$ the oracle algorithm $\Sample^H(U,d)$ is deterministic.  The scheme fixes polynomial
 bounds $(\ell,m,k)$ for the description length, random tape, and output of
 $d\colon\bits^m\to\bits^k$.  Descriptions and outputs are padded, unused
 random bits are ignored, and an invalid $\ell$-bit description outputs

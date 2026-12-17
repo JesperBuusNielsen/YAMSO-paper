@@ -1,0 +1,699 @@
+\section{Proof of the Main Theorem (NEW)}
+\label{sec:proof-new}
+
+Fix an environment $\mathcal Z$ as in Theorem~\ref{thm:yaso-mpc-new}.
+Our experiments run the entire execution until $\mathcal Z$ outputs a
+bit or a test stops the experiment. We start with the simulator of
+Section~\ref{sec:sim-new}. The order of the replacements matters most
+for the state passed from $F_s$ to $F_{s+1}$. We first put $\sigma_s$
+back in the ciphertext while the successor garbling still uses only
+the topology of $C_{s+1}$. The IND-CPA reduction can then use a challenge
+public key without knowing its secret key. By the time we put the
+decryption key back into the garbling, the ciphertext already carries
+the correct state.
+
+\subsection{Experiments}
+\label{sec:new-experiments}
+
+Write $p_i=\Pr[H_i^{\mathcal Z}(1^\lambda)=1]$.
+In $H_0,\ldots,H_6$ the experiment runs $\FMPC$ internally.
+The replacement algorithms in $H_1,\ldots,H_6$ and the reductions
+can therefore use the task's private inputs, states and results.
+For example, $\InputEncryption_1$ encrypts the actual secret input.
+The simulator in $H_0$ receives only the messages specified in
+Figure~\ref{fig:explicit-mpc}. Each experiment inherits the previous
+one's instructions except for the changes given below.
+\begin{center}
+\small\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}llp{.44\linewidth}@{}}
+ & Change & Reason\\\hline
+$H_0$ & All hooks at version $0$ & Simulation with the stopping rule below\\
+$H_1$ & $\InputEncryption_1$ & Full NCE\\
+$H_2$ & $\StateCiphertext_1$ & IND-CPA security\\
+$H_3$ & $\StateCiphertext_2,\ \OutputPads_1$ & Deferred decisions and correctness\\
+$H_4$ & $\Garbling_1$ & Adaptive garbling privacy\\
+$H_5$ & $\Sharing_1$ & Exact two-stage sharing simulation\\
+$H_6$ & $\Deliveries_1$ & Receiver NCE\\
+$H_7$ & Remove the grey instructions and tests & Agreement of the two executions\\
+$H_8$ & $\Sampling_1$ & Adaptive universal sampling
+\end{tabular}
+\end{center}
+
+\paragraph{Stopping and scoring.}
+$H_0$ through $H_6$ return zero at the first event of
+Section~\ref{sec:sim-bad-new}. From $H_3$ through $H_6$ we also test
+$\BadDecryption$, defined below. Write $q_i(E)$ for the probability
+that event $E$ occurs first in $H_i$. To compare these probabilities
+the reduction returns one exactly when $E$ occurs first, and zero on
+every other termination. We use both scores for each switch through
+$H_6$. The actual simulator can halt on a bad event, leaving $\mathcal Z$
+to choose its bit. Its output probability therefore differs from $p_0$
+by at most the sum of the five $q_0(E)$.
+
+The $\lambda$-bit encoding of $s$ accommodates every polynomial
+number of rounds for all sufficiently large $\lambda$.
+In the reductions enforce the scheduling and input conventions of
+Theorem~\ref{thm:yaso-mpc-new} on each prefix, scoring zero on a
+violation. The experiment sees the registrations, notices, corruptions,
+ticks and input requests. In particular it can test the deadline for
+an honest provider at its next tick. This convention covers intermediate
+executions even if $\mathcal Z$ chooses its next instruction from the
+transcript. It has no effect on the two executions in the theorem.
+
+\paragraph{Restoring the inputs and state.}
+In $H_1$, $\InputEncryption_1.\Prepare(s,a)$ draws a genuine
+$(\inputpk_{s,a},\inputsk_{s,a})$ and returns the public key.
+At step~3(b) its $\Post$ returns
+\[
+  \Inputs.\Prepare(\inputpk_{s,a},\sigsk,\ctx_{s,a},x_{s,a})
+\]
+with $x_{s,a}$ from the internal task. Record the signed message and
+the provider's actual coins. On corruption use those coins and keep the
+genuine receiver key for $\Extract$. In $H_2$ the call
+$\StateCiphertext_1.\Prepare(s)$ still takes no action. At step~4(a)
+$\StateCiphertext_1(s)$ returns
+$\PKE.\Enc(\statepk_{s+1},\sigma_s)$ with fresh coins, using the
+state just computed by $\FMPC$.
+
+\paragraph{Fixing the circuit constants.}
+In $H_3$, $\StateCiphertext_2$ and $\OutputPads_1$ draw $\rho_s$ and all $r_{s,j}$ as in
+Definition~\ref{def:new-round-sample}, item~2. Pass the padded pads
+to $\Deliveries.\Packet$. If a recipient is corrupted after preparation,
+bind its key to that pad. At step~4(a) return
+\[
+ c_s=\PKE.\Enc(\statepk_{s+1},\sigma_s;\rho_s),\qquad
+ (\MaskedOutputs_s)_j=\ysec_{s,j}\oplus r_{s,j}.
+\]
+Before $\Garbling.\Encode$, stop at $\BadDecryption$ if
+$\PKE.\Dec(\statesk_{s+1},c_s)\ne\sigma_s$ or if, for some provider
+$a$ still honest at step~4(a), its selected $z_{s,a}=1\|c$ satisfies
+$\SNCE.\Dec(\inputsk_{s,a},c;\delta_{s,a})\ne\xsec_{s,a}$.
+The test for $\BadRecord$ precedes these checks.
+
+\paragraph{Restoring the garbling and the shares.}
+In $H_4$, $\Garbling_1.\Prepare(s)$ constructs
+$C_s=\RoundCircuit_s[\statesk_s,\boldsymbol{\inputsk}_s,
+\boldsymbol\delta_s,\boldsymbol r_s,\rho_s]$, samples
+$(\GC_s,e_s)\sample\Garble(1^\lambda,C_s)$ and returns $\GC_s$.
+Its $\Encode$ returns $\Encode(e_s,\InputBits_s)$ and keeps
+$(X_s,v_s)$ for the release test.
+In $H_5$, $\Sharing_1.\Prepare(s)$ draws
+\[
+  (u_i)_{i\in[n]}\sample\Share(\langle\GarbleAux_s,L_{s,w,b}\rangle)
+\]
+for each $(w,b)$ from $e_s$. It calls $\Deliveries.\Packet$ with
+$\eta(u_i)$ at every position. Its $\Open$ binds the selected
+committees' honest keys using these same shares.
+
+\paragraph{Restoring registered keys and packets.}
+In $H_6$, $\Deliveries_1.\Register$ uses $\Gen$ of
+Figure~\ref{fig:new-ledger-parameters}. For an application registration
+the internal task makes this draw in place of $\PID_\Pi$ and passes
+the resulting pid and secret key to the simulated ledger. Thus there
+is one draw and one duplicate decision. $\Bind$ returns the genuine
+receiver key and $\Packet(P,m)$ returns a fresh $\RNCE.\Enc(\ncek_P,m)$.
+Every packet now has a specified plaintext.
+
+\paragraph{Returning to the protocol.}
+$H_7$ runs the ledger and parties of Figures~\ref{fig:explicit-ledger}
+and~\ref{fig:new-public-data} with the dummy adversary. The parties
+receive their own inputs, make their own postings and give their own
+outputs. Remove the ideal task, the reservations and the tests.
+For now keep $\Sampling_0.\Setup$ and $\Sampling_0.\QueryRO$ with
+an ordinary private source $d\mapsto d(\omega_d)$.
+
+Keep the public sampling schedule of Section~\ref{sec:sim-new}.
+At the ledger tick perform the common public calculations on an
+independent tape, without posting or delivering anything. Save each
+complete public sampling transcript for reuse by the parties.
+If a local computation requests a description without such a transcript,
+evaluate and save it on demand. All local decryptions use fresh tapes.
+Finally $H_8$ uses $\Sampling_1.\Setup()=\Setup^H(1^\lambda)$
+and $\Sampling_1.\QueryRO(q)=H(q)$ for a single random oracle $H$.
+With fixed $H$, replaying a deterministic public sampling calculation
+gives exactly its original transcript. The extra private calculations
+can be omitted, giving the real execution.
+
+For this comparison fix the same efficient handling of undefined
+operations in $H_7$, $H_8$ and the real execution. For example, stop a
+local calculation at a malformed sample or failed recovery, and use
+a zero string of the prescribed length on failed private decryption.
+Stop an extra public calculation at its first invalid operand.
+In particular, only well-formed descriptions are submitted to $\Sample$.
+The comparison with $H_6$ holds up to the first such failure.
+
+\subsection{Switching one instance at a time}
+\label{sec:new-switch}
+
+In each of the next six lemmas, a bound on $|p_i-p_{i+1}|$ also holds
+for $|q_i(E)-q_{i+1}(E)|$ for every test present on both sides.
+We indicate what the reduction sees when it scores a test. In particular
+the first two reductions never have to decrypt a challenge to score
+$\BadDecryption$. That test enters only in $H_3$.
+
+Number instances of the primitive in order of creation, using increasing
+index order within a single call. A reserved sample creates its instances
+on its first private lookup, even if a query by $\mathcal Z$ caused it.
+A repeated lookup creates none. For other descriptions the reduction
+runs $d(\omega_d)$ locally, including for circuits containing a challenge
+public key. It runs $\SimSetup$ and $\SimRO$ with this same private
+source throughout.
+
+Let $J_j$ use the new version for the first $j$ instances and the
+old version thereafter. Choose $j$ uniformly from $[N]$, where $N$
+is a polynomial upper bound, rounded up to a power of two, for the
+fixed $\mathcal Z$. Use the challenger at instance $j$, returning the
+chosen score via $\Finish$ or as the game's output bit. Return zero
+if $j$ is never reached. This costs a factor $N$ by telescoping.
+For a public length $\ell$ supplied by the game, simulate the prefix
+without using the challenge key or length, and return zero if the
+target requires a different length. For the environment's bit, writing
+$\Delta_\ell$ for the signed difference of the reduction's probabilities
+(new minus old) gives
+\[
+  \sum_{\ell=0}^{b(\lambda)}\Delta_\ell
+   =\frac1N\sum_{j=1}^N\big(\Pr[J_j=1]-\Pr[J_{j-1}=1]\big)
+   =\frac{p_{i+1}-p_i}{N}.
+\]
+Here $b$ bounds the lengths. The uniform security bound therefore
+suffices for adaptively chosen lengths. The same identity holds for
+the first-event score. The bound $N$ is used only by the reduction.
+
+\begin{lemma}[Provider inputs]\label{lem:new-inputs}
+Under full NCE with tape exposure (Definition~\ref{def:nce}),
+$|p_0-p_1|\le\negl(\lambda)$.
+\end{lemma}
+\begin{proof}
+Target provider $a$ of a reserved sample for $s$ at length $\ell_{s,a}$.
+In the game of Definition~\ref{def:nce}, use the following calls.
+\[
+ \begin{array}{@{}ll@{}}
+ \Prepare & \inputpk_{s,a}\gets\GetPublicKey()\\
+ \Post & c\gets\EncryptMessage(\xsec_{s,a})\\
+ \Corrupt\text{ after }\Post &
+   (\cdot,\rho_S)\gets\CorruptSender(),\quad
+   (\inputsk_{s,a},\cdot)\gets\CorruptReceiver()\\
+ \Corrupt\text{ without }\Post &
+   \EncryptMessage(0^{\ell_{s,a}})\text{ (discard)},\quad
+   (\inputsk_{s,a},\cdot)\gets\CorruptReceiver().
+ \end{array}
+\]
+At posting read the original input from the internal task and sign
+$\InputRecord(\ctx_{s,a},\xpub_{s,a},c)$ with the locally generated
+signing key. In the third line use $\rho_S$ in the party's history.
+In the last line, if corruption preceded preparation, make the calls
+at preparation. Use the returned receiver key for $\Extract$ with
+the locally drawn $\delta_{s,a}$.
+
+The two corruption commands on the third line open the same encryption.
+The last line uses the only encryption call on a path with no honest
+posting. The sample needs only the public key since $\Garbling_0$
+uses the topology. Thus the reduction can wait for the posting or
+corruption before requesting a ciphertext. It knows all signing
+records, public samples and retained release values needed for the
+tests. The ideal and real games give the two adjacent experiments.
+\end{proof}
+
+\begin{lemma}[State transfer]\label{lem:new-state}
+Under IND-CPA security (Definition~\ref{def:ind-cpa}),
+$|p_1-p_2|\le\negl(\lambda)$.
+\end{lemma}
+\begin{proof}
+Count successor keys starting at I/O round $2$. Use the public key
+$\pk^\star$ of $\CPAGame$ at message length $\nu_s$ as follows.
+\[
+ \begin{array}{@{}ll@{}}
+ \text{Prepare the sample for }s+1 & \statepk_{s+1}\gets\pk^\star\\
+ \text{Step 4(a) for }s & c_s\gets\Challenge(0^{\nu_s},\sigma_s).
+ \end{array}
+\]
+Step~3(a) supplies the key before step~4(a) needs it. The reduction
+reads $\sigma_s$ from the internal evaluation and gives $c_s$ to
+$\Garbling_0.\Encode$. The successor uses $c_s$ as public input.
+Its garbling needs only the topology and the prescribed output,
+so neither it nor the release test requires the missing decryption key.
+Each successor serves one predecessor. Challenge bits zero and one
+therefore implement the two versions with at most one call.
+\end{proof}
+
+\begin{lemma}[Circuit constants]\label{lem:new-constants}
+Under input and state encryption correctness,
+\[
+ q_3(\BadDecryption)\le\negl(\lambda),\qquad |p_2-p_3|\le\negl(\lambda).
+\]
+\end{lemma}
+\begin{proof}
+First omit the new test. Couple the state encryption coins at preparation
+and use them at step~4(a) in both experiments. The simulated garbling
+does not inspect them. If a recipient is already corrupt at preparation,
+both experiments encrypt the same uniform pad. Otherwise the reserved
+packet is independent of the pad. For each such recipient let
+$y=\ysec_{s,j}$, $r=r_{s,j}$ and $z=(\MaskedOutputs_s)_j$.
+\[
+\begin{array}{@{}lll@{}}
+ &H_2&H_3\text{ without the test}\\
+ \text{Corruption first}&r\sample\bits^{d_{s,j}},\text{ bind }r&\text{bind the early }r\\
+ \text{Evaluation first}&z\sample\bits^{d_{s,j}},\text{ later use }r=z\oplus y&z=y\oplus r .
+\end{array}
+\]
+In the first case use the same pad and binding coins. In the second,
+the unused pads are jointly uniform even given the ideal result and
+the preceding transcript. The two procedures therefore agree exactly,
+including subsequent disclosures.
+
+For the new test embed the public key of the correctness experiment
+of Appendix~\ref{app:nce} or~\ref{app:ind-cpa} at the target input or
+successor key draw. The message chooser returns $\xsec_{s,a}$ when
+an honest provider posts, or $\sigma_s$ at the state encryption.
+It can stop with an arbitrary message if the target is never used or
+the provider is corrupted before posting. Neither secret key is
+needed up to the corresponding draw. The decryption tape for that
+honest input and the state encryption coins are still independent.
+Thus each target failure implies an error for this message chooser,
+even when selection is decided later. Summing over targets and lengths
+bounds the new stop and hence its effect on either score.
+\end{proof}
+
+\begin{lemma}[Garbling and encoding]\label{lem:new-garbling}
+Under adaptive garbling privacy (Definition~\ref{def:adaptive-garbling})
+we have $|p_3-p_4|\le\negl(\lambda)$.
+\end{lemma}
+\begin{proof}
+At the target preparation the keys, tapes and pads of $C_s$ are
+already fixed. Use the two commands
+\[
+  \begin{array}{@{}ll@{}}
+   \Garbling.\Prepare(s)&\GC_s\gets\GarbleCircuit(C_s),\\
+   \text{Step 4(a), after the decryption tests}
+      &X_s\gets\EncodeInput(\InputBits_s).
+  \end{array}
+\]
+The reduction need never receive $e_s$. At preparation $\Sharing_0$
+requires only the initially corrupt sets. At release it takes the
+selected labels from $X_s$. The reduction can therefore simulate
+every member's posting and corruption and test the public evaluation.
+Even if the sample was obtained before its first use by a party,
+step~4(a) needs just one encoding.
+
+The ideal challenger calls $\SimEncode$ with $C_s(\InputBits_s)$.
+We must show that whenever the second command is reached this equals
+the result prescribed in $H_3$,
+\begin{equation}
+  C_s(\InputBits_s)=(c_s,\MaskedOutputs_s,\ypub_s).
+  \label{eq:new-encoding}
+\end{equation}
+We argue along the common prefix up to this command in the mixed
+experiment. The argument uses the tests already present in both
+experiments, before any bound on their probabilities.
+
+\paragraph{Roles and timing.}
+Initially both MPC ledgers are empty. Each publication adds the
+same pair by the argument below. For $s=1,2$ the argument of $G$
+is the empty list, and for $s>2$ step~6(a) uses exactly the published
+prefix through $s-2$. The application registrations occur in the same
+order and every assignment takes the next unused pids in provider
+then recipient order. Thus $\Announce()$ succeeds with the same
+$F_s,\boldsymbol\pid_s$ of Figure~\ref{fig:new-role-assignment}.
+Each still-honest provider receives its notice on its turn in step~1,
+2 or~6. Its next tick occurs no later than its posting turn in step~3.
+The timely-input condition gives it exactly one input by then.
+For $s>1$ step~5 of $s-1$ has already published and delivered to
+every recipient who is still honest. Hence the tests of $\FMPC.\Eval()$
+succeed, also when a role list is empty.
+
+\paragraph{Inputs.}
+Until $\BadSample$ or $\BadRelease$, the nonce and the sampled keys
+are those used by the source. Unless $\BadRecord$ occurs, the first
+accepted message for each provider still honest at step~4(a) is
+the one it signed, even if another posting contains a copy.
+Its public string therefore agrees with the ideal request and the
+decryption test gives its secret string. For a provider now corrupt
+the overwrite uses precisely the bit, ciphertext, key and tape used
+inside $C_s$. Both computations use a zero secret on failed decryption
+and retain the signed public string. In the absence of a record they
+use $(0^{\ell_{s,a}},\epsilon)$. Thus both the vector entering $F_s$
+and the vector $\xpub_s$ agree.
+
+\paragraph{State and outputs.}
+The initial state is empty. Otherwise the previous step~5(a) recovered
+the retained $c_{s-1}$, and the previous decryption test gave
+$\PKE.\Dec(\statesk_s,c_{s-1})=\sigma_{s-1}$.
+With the same $F_s$, successor key, tape $\rho_s$ and pads, this proves
+\eqref{eq:new-encoding}. At step~5(a) the release test compares both
+the encoding and the evaluated result with the retained pair.
+A successful test extends the induction to the next published entry.
+This identifies the ideal and real replies with the two versions
+of $\Garbling$.
+\end{proof}
+
+\begin{lemma}[Label sharings]\label{lem:new-sharing}
+Under exact two-stage simulation (Definition~\ref{def:sharing-simulation}),
+$p_4=p_5$.
+\end{lemma}
+\begin{proof}
+Target committee $(w,b)$ at preparation. The reduction has $e_s$, so
+it can supply the secret $M=\langle\GarbleAux_s,L_{s,w,b}\rangle$.
+For its initially corrupt set $I$, use the following calls to $\ShareGame$.
+\[
+ \begin{array}{@{}ll@{}}
+ \Sharing.\Prepare(s)&u_I\gets\ShareSecret(I,M),\\
+ \Sharing.\Open(s,x,X_s)\text{ if }x_w=b&
+       u_{[n]\setminus I}\gets\Open().
+ \end{array}
+\]
+Reservation tested $|I|\le t$. At preparation encrypt the returned shares
+for $I$. Each other member's $\Deliveries_0.\Packet$ returns its
+registration ciphertext independently of the share. Until selection
+these members remain silent and cannot be corrupted. If selected,
+projectivity gives exactly $M$ in $X_s$, and the reduction binds
+the remaining keys with the second reply. Otherwise it finishes
+without opening. The ideal and real games yield $\Sharing_0$ and
+$\Sharing_1$, respectively, with identical distributions for both scores.
+\end{proof}
+
+\begin{lemma}[Delivery keys and packets]\label{lem:new-deliveries}
+Under receiver NCE with tape exposure (Definition~\ref{def:receiver-nce}),
+$|p_5-p_6|\le\negl(\lambda)$.
+\end{lemma}
+\begin{proof}
+Count every registration attempt, including duplicates. Take the
+target delivery key from $\GetPublicKey()$. For an application
+registration generate the signing pair locally and use the same
+pid in the internal task and the simulated ledger. Test for duplication
+and, on acceptance, draw $\beta$ as in Figure~\ref{fig:explicit-ledger}.
+A rejected key requires no further calls. For an accepted pid $P$ run
+\[
+\begin{array}{@{}ll@{}}
+ \Packet(P,m)\text{ first}&D_P\gets\EncryptMessage(m),\\
+ \Bind(P,m)\text{ after }\Packet&
+    (\sk^{\mathsf{del}}_P,\cdot)\gets\CorruptReceiver(),\\
+ \Bind(P,m)\text{ first}&\EncryptMessage(0^{\ell_{\mathsf{del}}})\text{ (discard)},\\
+ &(\sk^{\mathsf{del}}_P,\cdot)\gets\CorruptReceiver().
+\end{array}
+\]
+Use $D_P$ for the target packet, reuse a fixed key on further bindings,
+and use public encryption for any packet after a binding-first call.
+
+When the packet comes first, $m$ is known from $\Sharing_1$ or
+$\OutputPads_1$. Each pid has at most one role, so any later binding
+opens that same plaintext. Binding first covers initial corruption
+($\beta=1$), nonce members and application corruption before a packet
+exists. The actual nonce sample always uses public encryption. If an
+honest recipient receives a result before corruption, the ideal task
+delivers it directly. The reduction needs the receiver key to replay
+the private decryption only on corruption. Public recovery of a selected
+committee uses the posted keys, which the reduction can supply by the
+time each member speaks. To score $\BadDecryption$ it has all input and
+state keys. Thus one encryption and at most one receiver opening
+suffice, with no sender opening. The two games give the two adjacent
+experiments.
+\end{proof}
+
+\subsection{The private source and the public sampler}
+\label{sec:new-public-proof}
+
+At $H_6$ the private source can run $d(\omega_d)$ on every first
+lookup. For a reserved description, items~1--4 of
+Figure~\ref{fig:sim-source-new} now use the genuine draws of
+Definition~\ref{def:new-round-sample}. In particular $\Sharing_1$
+draws both vectors in full and $\Deliveries_1$ encrypts their entries.
+Indexing the independent random bits by the calls in that definition
+gives the same joint distribution, including the values used in the
+tests. The simulator still knows the nonce from the first $\lambda$
+bits of the coin tape.
+
+\begin{lemma}[Public sampling]\label{lem:new-sampler}
+Under adaptive universal sampling (Definition~\ref{def:adaptive-universal-sampler}),
+$|p_7-p_8|\le\negl(\lambda)$. In the sampler's ideal experiment for
+the reduction below, the probability of $\Inconsistent$ is negligible.
+\end{lemma}
+\begin{proof}
+Given $U$, run $\mathcal Z$, the dummy adversary, the ledger with
+$\crs=(U)$ and the parties in $H_7$. Generate registration keys and
+party tapes locally. Forward the environment's oracle queries to
+$\QueryRO$. For every fresh public evaluation, including a coin sample
+and any evaluation on demand, execute
+\[
+ \Declare(d),\qquad p\gets\Sample^{\QueryRO}(U,d),\qquad
+ \text{record }\langle\DeclareOutput,d,p\rangle .
+\]
+Save the transcript and use $p$ in the computation. A replay uses the
+saved transcript. The adversary records exactly the declared runs of
+$\Sample$ and forwards every query in them. It need not recognize
+evaluations performed privately by $\mathcal Z$. This is admissible
+under Appendix~\ref{sec:sampler-commands}. Call $\Finish$ with the
+environment's bit.
+
+The real sampler game gives $H_8$. In the ideal game couple the
+private source to $H_7$ by fixing independent $\omega_d$ in advance.
+The checker's lookups then preserve every future answer. The challenger
+runs the same $\SimSetup,\SimRO$ until it reports $\Inconsistent$.
+The two bounds of Definition~\ref{def:adaptive-universal-sampler} give
+\[
+  |p_7-p_8|\le
+  |\Pr[\Ideal=1]-\Pr[\Real=1]|+\Pr[\Ideal=\Inconsistent]
+  \le\negl(\lambda).
+\]
+\end{proof}
+
+\subsection{Bounding the first failure}
+\label{sec:new-first-failure}
+\begin{lemma}[Simulator tests]\label{lem:new-tests}
+Under the assumptions of Theorem~\ref{thm:yaso-mpc-new}, every event
+tested in $H_6$ has negligible probability of occurring first.
+\end{lemma}
+\begin{proof}
+Lemma~\ref{lem:new-constants} bounds $q_3(\BadDecryption)$.
+The first-event comparisons in Lemmas~\ref{lem:new-garbling}--\ref{lem:new-deliveries}
+carry the bound to $H_6$.
+
+\paragraph{Committee composition.}
+At $H_6$ attach independent Bernoulli bits of parameter $p$ to the
+successive accepted computation registrations. Figure~\ref{fig:new-role-assignment}
+takes consecutive blocks of $n$ keys starting at the beginning of the
+list. For a fixed block the chance of more than $t$ ones is at most
+$\exp(-2n(1/2-p)^2)$ by Hoeffding's inequality. Preassign the bits
+even for blocks never reached. Summing over the polynomially many
+possible blocks bounds $q_6(\BadCommittee)$ despite adaptive decisions
+about when to register and which circuits to run.
+
+\paragraph{The selected input record.}
+A provider still honest at selection has made its posting. If no record
+verifies, its own signature failed. For the correctness experiment of
+Section~\ref{sec:signatures}, put the given verification key at a
+guessed registration, run up to the honest signing call and return
+the message $q$ chosen there. If the signer is corrupted first or
+never posts, return an arbitrary message. This bounds the first case
+of $\BadRecord$.
+
+For a different accepted message, guess the provider's registration
+attempt. In the game of
+Definition~\ref{def:one-time-signatures}, take
+$\sigvk\gets\GetVerificationKey()$ for that attempt and generate the
+delivery key locally. Use $\SignMessage(q)$ for the honest posting,
+if any. Stop if the target is corrupted. Announcing the pid at
+registration makes corruption possible but discloses neither the key
+nor the signing coins. Before corruption the reduction needs neither.
+On the second case of $\BadRecord$ at this provider, submit the
+accepted record by calling $\Forge(q^*,\sig^*)$. Since $q^*\ne q$,
+the reduction wins. Guessing among polynomially many attempts in the
+two cases gives $q_6(\BadRecord)\le\negl(\lambda)$.
+
+\paragraph{An early query for the garbling.}
+Choose uniformly among the first $B$ blocks of $n$ successive computation
+registrations in Figure~\ref{fig:new-role-assignment}, for a polynomial
+upper bound $B$ on the number reached. Stop $H_6$ at the chosen block's
+assignment. Score one if it supplies the nonce for some $s$ and
+$\BadEarlyQuery$ occurs first at that reservation, zero otherwise,
+including on nonassignment. This gives probability $q_6(\BadEarlyQuery)/B$.
+It is $\SampleDesc_s$ that must already occur in $T$. An earlier lookup
+of the coin description is allowed.
+
+Also stop with score zero if a new delivery public key repeats an earlier
+one or occurs in the key fields of a previously queried coin description.
+Let $\gamma$ be the collision probability of two genuine delivery public
+keys. In Definition~\ref{def:receiver-nce}, compare $\GetPublicKey()$
+with an independently generated public key. On equality, call
+$\EncryptMessage(m_b)$ for a uniform bit $b$ and distinct fixed delivery
+messages $m_0,m_1$. Guess $b$ by decrypting with the independent secret
+key, guessing uniformly on failure or unequal keys. Return one for a
+correct guess. In $\NCEIdeal$ the success probability is $1/2$.
+In $\NCEReal$ it is at least $1/2+\gamma/2-\negl(\lambda)$.
+Indeed, on equality the encryption uses the independent public key,
+so correctness bounds the joint probability of equality and error.
+Thus $\gamma$ is negligible. For the set $D$ of key strings listed
+before each generation attempt, Cauchy--Schwarz gives
+$\Pr[\ncek\in D]\le\sqrt{|D|\gamma}$. Sum over all attempts, including
+rejections.
+
+Switch the chosen block's initially honest members from $\NCEReal$
+to $\NCEIdeal$ in index order. To decide which game to use on an
+attempt, sample its independent corruption bit before the key and
+discard it on rejection. This preserves the genuine distribution. For a uniformly
+chosen switch $i$, use $\GetPublicKey()$ at registration and
+$\EncryptMessage(\eta(v_i))$ for share $v_i$ at the first source lookup
+of this block's coin description. The additional stop ensures that all
+its keys are then registered. Cache the packets and retain the nonce
+$q$ from the first $\lambda$ tape bits. Run $\SimSetup$, $\SimRO$ and
+all earlier tests locally, returning only the cached sample to source
+callers. Other descriptions, even arbitrary circuits containing the
+challenge key, use independent tapes. The member stays silent and
+unexposed until assignment. Stop at the test of $T[\SampleDesc_s]$,
+before binding any nonce key or publicly evaluating $\Coin.\Prepare$.
+The reduction therefore never needs the member's secret key.
+For an initially corrupt position both rules agree and the reduction
+may return zero. The difference in scores telescopes over the switches
+with loss $n$.
+
+At the first coin lookup the initially corrupt set $I$ is fixed.
+If $|I|>t$ the score is zero by $\BadCommittee$. Otherwise, after the
+switches, the honest packets were fixed before this lookup and the
+first reply to $\ShareSecret(I,\iota(q))$ has exactly the law of the
+shares from $\SimShare(I)$ (Definition~\ref{def:sharing-simulation}).
+Thus we can produce even the corrupt members' packets before drawing
+$q$ and defer that draw until the reservation test. Each earlier
+entry of $T$, including those preceding the coin lookup, specifies
+at most one candidate for the nonce field of $\SampleDesc_s$.
+For at most $M$ entries this gives probability at most $M2^{-\lambda}$.
+Since $B,n,M$ are polynomially bounded,
+$q_6(\BadEarlyQuery)\le\negl(\lambda)$.
+
+\paragraph{Public sample consistency.}
+Couple $H_6$ with the ideal game of Lemma~\ref{lem:new-sampler}.
+Give each description the same private tape on both sides.
+At reservation $H_6$ consults the private source for the coin tape.
+This makes no call to $\SimRO$. Until the first difference, both
+executions make the same public calls in the same order. At a first
+$\BadSample$ the checker therefore reports $\Inconsistent$ on that
+very declaration. The agreement argument below accounts for any
+earlier divergence due to a local computation.
+
+\paragraph{Recovering shares.}
+Up to the first failure in $H_6$, the public packets agree with the
+private source. Every initially honest member of a speaking committee
+posts its key before it can be corrupted, and the posting remains on
+the ledger. Except with negligible probability every such key verifies,
+by completeness in Definition~\ref{def:verify-sk} summed over all
+registration attempts.
+
+An earlier posting may supply a different verified key $\sk'$.
+Guess the computation registration attempt and use the verification
+game's $(\pk,\sk)$ there. These keys suffice even on corruption, since
+the shell discloses the registration message and the party's coins,
+never the ledger's key-generation tape. At each recovery use the
+reader's actual tape $\delta$ for both decryptions of its packet $c$.
+If $\RNCE.\Dec(\sk',c;\delta)\ne\RNCE.\Dec(\sk,c;\delta)$, submit
+$\ClaimKey(\sk',c,\delta)$ to win. The guess costs a polynomial factor.
+
+For genuine-key correctness, fix a registration attempt, source cache
+miss, packet position, decryption call and public lengths. For this
+one position $i$ generate the sharing by $\SimShare(\{i\})$ followed
+by $\SimOpenShare$ on the source secret. This is exact since $t\ge1$
+(Definition~\ref{def:sharing-simulation}). Thus we can draw the
+attempt's key pair, the first-stage share, the encryption coins and
+the reader's tape independently in advance. Even if the indices never
+match, encrypt that encoded share under that key and test decryption
+on that tape. The error probability is negligible by RNCE correctness
+(Appendix~\ref{app:nce}), and a failure for this tuple in $H_6$
+implies an error in the test. For step~5(b) of
+Figure~\ref{fig:new-public-data} use a padded uniform pad in place of
+the encoded share. Sum over the polynomially many tuples, including
+rejected attempts and all recomputations.
+
+Thus only initially corrupt positions, at most $t$, can differ from
+the source shares. Guess a cache miss and a sharing in it, counting the
+first lookup of a coin description even before allocation. In
+$\ShareRobGame$ (Definition~\ref{def:sharing-robustness}) submit
+$\iota(q)$ for the first $\lambda$ tape bits $q$, or
+$\langle\GarbleAux_s,L_{s,w,b}\rangle$ from the source garbling.
+Use the returned vector in place of $\Share$'s output, encrypt its
+entries and cache the sample. For a coin sample the reduction knows
+$q$ from its own draw. No later operation needs the dealer's tape.
+At the first incorrect reconstruction of this sharing, return the
+vector supplied to $\Reconstruct$. This wins with only a polynomial
+guessing loss.
+
+Recovery therefore yields $Q_s$ and $X_s=\Encode(e_s,\InputBits_s)$.
+By~\eqref{eq:garbling-correctness}
+evaluation gives $C_s(\InputBits_s)$ even for inputs chosen after
+publication. This is the retained result by the input and state checks.
+The genuine tuple and encoding have the prescribed formats.
+
+\paragraph{Agreement of the executions.}
+Induct on the schedule instructions and application requests of
+Figure~\ref{fig:explicit-executions}. Use the same registration keys,
+corruption bits, party coins and oracle simulation up to the first
+difference. On each successful registration the public reply comes
+first in both executions. On resumption the same pid is announced
+for an application registration and the same corruption bit controls
+the computation party's shell. The argument in
+Lemma~\ref{lem:new-garbling} gives agreement of the role
+assignments, notices, input selection and circuit result on the common
+prefix. A first discrepancy at a public sample or release is covered
+by the two preceding arguments. For clarity, the following checks
+also cover the intervals between successive party ticks.
+
+\begin{description}
+  \item[Publication and delivery.]
+  Step~4(a) completes the ideal evaluation before any label release,
+  so a corruption from then on already supplies the result required
+  for replay. Until the ledger tick the live postings may permit
+  evaluation, but honest reads still return the preceding MPC ledger.
+  At that tick step~5(a) and $\Publish()$ add the same pair.
+  On an honest recipient's turn the pad decryption gives
+  $(\MaskedOutputs_s)_j\oplus r_{s,j}=\ysec_{s,j}$ except for the
+  decryption error bounded above. Hence $\Deliver$ gives exactly the
+  local output of the real party, in the order chosen by $\mathcal Z$.
+  If corruption comes first, neither execution delivers an honest output
+  at that turn.
+  \item[Reads and corruption.]
+  For the comparison assign each party independent tapes for its
+  actual local operations, including every decryption in catch-up,
+  in a read or at private delivery. A read before the first party turn
+  uses the prefix already processed at the ledger tick. The common
+  and local computations use the same public sampling transcripts.
+  Until a recovery error they give the same public values on every
+  prefix. In $H_6$ a hidden read and a status request each occupy
+  one recorded position. The disclosed request list places the actual
+  requests at those positions. Couple the fresh bits used on replay
+  to the corresponding unused party bits. In particular a private
+  delivery is replayed only if it took place before corruption.
+  With the genuine posting coins and registration keys, this gives the
+  same used bits and sequence of incoming messages on both sides.
+\end{description}
+The same correctness bounds apply to every local computation in this
+comparison, including those by parties never corrupted.
+Thus a first difference before a test has negligible probability.
+In particular, $q_6(\BadSample)$ is bounded by the inconsistency
+probability of Lemma~\ref{lem:new-sampler} plus this error.
+The preceding reconstruction argument bounds $q_6(\BadRelease)$.
+\end{proof}
+
+\begin{lemma}[Removing the ideal task]\label{lem:new-rewire}
+Under the same assumptions, $|p_6-p_7|\le\negl(\lambda)$.
+\end{lemma}
+\begin{proof}
+Use the coupling of Lemma~\ref{lem:new-tests} without the consistency
+checker. It compares $H_6$ with $H_7$ up to a first test or local
+correctness error, all just bounded. The extra private lookups in $H_6$
+read preassigned source tapes. The two executions make the same calls
+to the stateful $\SimRO$ on their common prefix.
+\end{proof}
+
+\begin{proof}[Theorem~\ref{thm:yaso-mpc-new}]
+For each of the five simulator events carry its bound from $H_6$
+back through Lemmas~\ref{lem:new-inputs}--\ref{lem:new-deliveries}
+using the first-event score. The extra stop at $H_3$ costs at most
+$q_3(\BadDecryption)$. With the sum over those five events,
+\[
+ \left|\Pr[\SimExec^{\mathcal Z}(1^\lambda)=1]-
+       \Pr[\RealExec^{\mathcal Z}(1^\lambda)=1]\right|
+ \le \sum_E q_0(E)+\sum_{i=0}^7|p_i-p_{i+1}|\le\negl(\lambda).
+\]
+Here $\SimExec$ and $\RealExec$ denote the ideal and real executions
+of Figure~\ref{fig:explicit-executions}. The last two differences are
+bounded by Lemmas~\ref{lem:new-rewire} and~\ref{lem:new-sampler}.
+The simulator works online, storing a polynomial amount per request,
+sample and party action. Its algorithms use neither the environment's
+running time nor a bound on the number of I/O rounds.
+\end{proof}

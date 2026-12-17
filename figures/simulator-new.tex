@@ -1,0 +1,73 @@
+\begin{figure}[htbp]
+\centering\fbox{\begin{minipage}{0.95\textwidth}\small
+\renewcommand{\ProtocolOrSimulator}[2]{#2}
+\input{figures/ledger-parameters-code}
+\end{minipage}}
+\caption{Ledger parameters in the simulation. The ledger draws $\beta$ after
+accepting the key, as in Figure~\ref{fig:explicit-ledger}.}
+\label{fig:sim-parameters-new}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering\fbox{\begin{minipage}{0.95\textwidth}\small
+\textbf{Private sample source $\SimSample(d)$.}
+For a description $d$, $T[d]$ holds the first answer and $R[d]=s$ means
+that $\Sampling_0.\Reserve(s)$ has selected this description for I/O round $s$.
+Both tables start empty.
+
+\begin{description}
+  \item[Repeated query.] If $T[d]$ exists, return it.
+  \item[First query without a reservation.]
+  Draw $\omega_d\sample\bits^m$, set $T[d]\gets d(\omega_d)$ and return it.
+  Keep $\omega_d$. An invalid description gives $0^k$.
+  \item[{First query with $R[d]=s$.}]
+  Read $(\sid,Q_s,F_s,\boldsymbol\pid_s,\boldsymbol\pk_s)$
+  from $d=\SampleDesc_s$. Use independent coins for the following draws.
+  \begin{enumerate}
+    \item \RoundStateKeyDraw{} For $a\in[\NumInputRoles_s]$, set
+       $\inputpk_{s,a}\gets\SimHookCall{input-encryption}{\InputEncryption_0.\Prepare}(s,a)$.
+    \item Draw the input decryption tapes $\delta_{s,a}$ independently.
+       Call $\SimHookCall{state-ciphertext}{\StateCiphertext_0.\Prepare}(s)$.
+       Set
+       \[
+          \boldsymbol r_s\gets\SimHookCall{output-pads}{\OutputPads_0.\Prepare}(s),
+          \qquad
+          \GC_s\gets\SimHookCall{garbling}{\Garbling_0.\Prepare}(s).
+       \]
+    \item Set $\LabelPackets_s\gets\SimHookCall{sharing}{\Sharing_0.\Prepare}(s)$.
+       For each recipient $j$, let $m_j=\PadToDelivery_{d_{s,j}}(r_{s,j})$
+       if the pad is set, and $m_j=\bot$ otherwise. Set
+       \[
+         \OutputPackets_{s,j}\gets
+          \SimHookCall{deliveries}{\Deliveries_0.\Packet}(\pid^{\mathsf{out}}_{s,j},m_j).
+       \]
+    \item Set $T[d]$ to the padded encoding of $\RoundSampleTuple$ and return it.
+  \end{enumerate}
+\end{description}
+\end{minipage}}
+\caption{The private source answers $\SimSetup$, $\SimRO$, $\Reserve$ and
+the consistency test. The numbered instructions correspond to Definition~\ref{def:new-round-sample}.}
+\label{fig:sim-source-new}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering\fbox{\begin{minipage}{0.95\textwidth}\fontsize{9}{10.5}\selectfont
+\setlength{\smallskipamount}{1.5pt}
+\setlength{\leftmarginii}{1.8em}
+\setlength{\jot}{1pt}
+\let\SimOriginalEnumerate\enumerate
+\renewcommand{\enumerate}{\SimOriginalEnumerate
+  \setlength{\itemsep}{1pt}\setlength{\parsep}{0pt}\setlength{\topsep}{1.5pt}}\raggedright
+\setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
+\setlength{\abovedisplayshortskip}{2pt}\setlength{\belowdisplayshortskip}{2pt}
+\renewcommand{\ProtocolOrSimulator}[2]{#2}
+\textbf{Simulation of the synchronous protocol.}
+Compute the common values at the ledger tick. Each honest party
+posts or gives output on its own tick. Use $\Sampling_0.\QueryRO$ for $H$
+and test results as in Section~\ref{sec:sim-bad-new}.
+\input{figures/synchronous-code}
+\end{minipage}}
+\caption{Figure~\ref{fig:new-public-data} in the simulation.
+Step~4(a) prepares the keys before the first posting in step~4(b).}
+\label{fig:sim-synchronous-new}
+\end{figure}

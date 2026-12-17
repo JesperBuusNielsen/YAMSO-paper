@@ -1,0 +1,80 @@
+\setlength{\leftmargini}{2em}
+\begin{enumerate}
+  \setlength{\itemsep}{\smallskipamount}
+  \item \textbf{Read $(\sid,U)$ from the ledger.}
+    \begin{enumerate}
+      \item Set $c_0=\epsilon$, $\MPCLedger=()$ and $F_1=G(1,())$.
+        Wait for enough keys and assign the roles of $F_1$ (Figure~\ref{fig:new-role-assignment}).
+        \ProtocolOrSimulator{Each selected provider outputs $(1,F_1,\boldsymbol\pid_1)$.}{\SimAnnounce{1}}
+      \item Compute $\CoinPackets_1\gets\Coin.\Prepare(U,\boldsymbol\pk^{\mathsf{coin}}_1)$.
+        Each member of $\boldsymbol\pk^{\mathsf{coin}}_1$ posts its $\sk$.
+    \end{enumerate}
+
+  \item \textbf{Sample the first garbling and prepare the second nonce.}
+    \begin{enumerate}
+      \item From the postings in step~1, compute
+        $Q_1\gets\Coin.\Recover(\CoinPackets_1,\PostedKeys(\boldsymbol\pk^{\mathsf{coin}}_1))$.
+        Set $\SampleDesc_1\gets\SampleCircuit_1[\sid,Q_1,F_1,\boldsymbol\pid_1,\boldsymbol\pk_1]$
+        and $\GarbledRound_1\gets\Sample^H(U,\SampleDesc_1)$.
+      \item Set $F_2=G(2,())$. Wait for enough keys and assign its roles.
+        \ProtocolOrSimulator{Each selected provider outputs $(2,F_2,\boldsymbol\pid_2)$.}{\SimAnnounce{2}}
+        Compute $\CoinPackets_2\gets\Coin.\Prepare(U,\boldsymbol\pk^{\mathsf{coin}}_2)$.
+        Each member of $\boldsymbol\pk^{\mathsf{coin}}_2$ posts its $\sk$.
+    \end{enumerate}
+
+  \item[] \hspace*{-\leftmargin}\textbf{For $s=1,2,\ldots$, execute steps~3--6.}
+  \item \textbf{Sample the successor garbling. Post inputs for $F_s$.}
+    \begin{enumerate}
+      \item Use the postings in step~2 if $s=1$ and in step~6 otherwise.
+        Compute $Q_{s+1}\gets\Coin.\Recover(\CoinPackets_{s+1},\PostedKeys(\boldsymbol\pk^{\mathsf{coin}}_{s+1}))$.
+        Set $\SampleDesc_{s+1}\gets\SampleCircuit_{s+1}[\sid,Q_{s+1},F_{s+1},\boldsymbol\pid_{s+1},\boldsymbol\pk_{s+1}]$
+        and $\GarbledRound_{s+1}\gets\Sample^H(U,\SampleDesc_{s+1})$.
+      \item Set $\ctx_{s,a}=(\sid,s,a,\SampleDesc_s)$.
+        With $\inputpk_{s,a}$ from $\GarbledRound_s$, provider $a$ posts
+        $\ProtocolOrSimulator{\Inputs.\Prepare(\inputpk_{s,a},\sigsk,\ctx_{s,a},x_{s,a})}{\SimHookCall{input-encryption}{\InputEncryption_0.\Post}(s,a,\xpub_{s,a})}$.
+    \end{enumerate}
+
+  \item \textbf{Select the inputs. Release the corresponding labels.}
+    \begin{enumerate}
+      \item For each provider $a$, set $(z_{s,a},\xpub_{s,a})$
+        to the first non-$\bot$ value of $\Inputs.\CheckRecord(\sigvk_{s,a},\ctx_{s,a},R)$
+        over the postings $R$ in step~3, using the verification key in $\pid^{\mathsf{in}}_{s,a}$.
+        Use $(0\|0^{\kappa_{s,a}},\epsilon)$ if no check succeeds. Set
+        $\xpub_s=(\xpub_{s,a})_{a\in[\NumInputRoles_s]}$.
+        Given $c_{s-1}$, the $z_{s,a}$ and $\statepk_{s+1}$, set
+        \[
+          \InputBits_s=c_{s-1}\|z_{s,1}\|\cdots\|z_{s,\NumInputRoles_s}\|\statepk_{s+1}.
+        \]
+        \SimulatorOnly{\SimAddition{\SimBeforeRelease}}
+      \item For $x=\InputBits_s\in\bits^{\NumInputWires_s}$, each member of
+        $\boldsymbol\pk_{s,w,x_w}$, $w\in[\NumInputWires_s]$, posts its $\sk$.
+    \end{enumerate}
+
+  \item \textbf{Evaluate $F_s$ and give its outputs.}
+    \begin{enumerate}
+      \item From the postings in step~4, compute
+        $X_s\gets\Labels.\Recover(x,\LabelPackets_s,(\PostedKeys(\boldsymbol\pk_{s,w,x_w}))_w)$
+        and $(c_s,\MaskedOutputs_s,\ypub_s)\gets\Eval(\GC_s,X_s)$.
+        \SimulatorOnly{\SimShort{Compare both results with those saved in step~4(a).} }
+        Append $(\xpub_s,\ypub_s)$ to $\MPCLedger$.\SimulatorOnly{ \SimShort{Call $\FMPC.\Publish()$.}}
+      \item \ProtocolOrSimulator{Recipient $j$ takes the first $d_{s,j}$ bits of
+        $\RNCE.\Dec(\sk^{\mathsf{del}},\OutputPackets_{s,j})$ as $r_{s,j}$
+        and outputs $(\MaskedOutputs_s)_j\oplus r_{s,j}$.}{%
+        \SimShort{On honest recipient $j$'s turn call $\FMPC.\Deliver(\pid^{\mathsf{out}}_{s,j})$.}}
+    \end{enumerate}
+
+  \item \textbf{Prepare the nonce for $F_{s+2}$.}
+    \begin{enumerate}
+      \item Set $F_{s+2}=G(s+2,\MPCLedger)$.
+        Wait for enough keys and assign its roles.
+        \ProtocolOrSimulator{Each selected provider outputs $(s+2,F_{s+2},\boldsymbol\pid_{s+2})$.}{\SimAnnounce{s+2}}
+      \item Compute $\CoinPackets_{s+2}\gets\Coin.\Prepare(U,\boldsymbol\pk^{\mathsf{coin}}_{s+2})$.
+        Each member of $\boldsymbol\pk^{\mathsf{coin}}_{s+2}$ posts its $\sk$.
+    \end{enumerate}
+\end{enumerate}
+\noindent\textbf{Round-independent application commands}\par
+\ProtocolOrSimulator{\noindent\emph{$\Input(s,x_{s,a})$ at provider $a$.} Use $x_{s,a}$ in step~3(b).\par
+\noindent\emph{$\Read()$ at an application pid.} Return $\MPCLedger$.}{\SimAddition{%
+Record notices $(s,\pid^{\mathsf{in}}_{s,a},\xpub_{s,a})$ and $(\CallerActivation,\pid)$
+from $\FMPC$ in arrival order. Use $\xpub_{s,a}$ in step~3(b).
+On $(\CallerActivation,\pid)$ immediately resume $\FMPC$ with an empty message.}}

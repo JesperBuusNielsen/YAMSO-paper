@@ -2,7 +2,7 @@
 \label{sec:simulator-details}
 
 The simulator $\mathcal S$ runs a local copy of $\FLedger[\Pi]$ to answer
-the environment's ledger commands. Figure~\ref{fig:simulator-patches}
+the environment's ledger commands. Figure~\ref{fig:model-simulation}
 shows the messages $\mathcal S$ exchanges with the environment and with
 $\FMPC$. A blue box marks a call where $\mathcal S$ substitutes its own
 computation for a protocol operation. We group these calls into seven
@@ -11,7 +11,7 @@ changes their versions to recover the protocol. Grey boxes mark simulator
 bookkeeping, including commands to $\FMPC$. The unmarked protocol operations
 run as written.
 
-\input{figures/simulator-patches}
+
 
 \subsection{Execution logistics}
 \label{sec:simulator-logistics}

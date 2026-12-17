@@ -208,6 +208,7 @@
 \newcommand{\Deliveries}{\mathsf{Deliveries}}
 \newcommand{\BadCommittee}{\mathsf{BadCommittee}}
 \newcommand{\BadEarlyQuery}{\mathsf{BadEarlyQuery}}
+\newcommand{\BadRecord}{\mathsf{BadRecord}}
 \newcommand{\BadForgery}{\mathsf{BadForgery}}
 \newcommand{\BadSample}{\mathsf{BadSample}}
 \newcommand{\BadRelease}{\mathsf{BadRelease}}
@@ -250,3 +251,23 @@
   with message length $\nu_{s-1}$.}
 \newcommand{\RoundSampleTuple}{\bigl(\GC_s,\statepk_s,(\inputpk_{s,a})_a,
   \LabelPackets_s,(\OutputPackets_{s,j})_j\bigr)}
+
+% Hook calls in the simulation of the synchronous protocol.
+\newcommand{\SimHookCall}[2]{\hyperref[newhook:#1]{\HookBox{#2}}}
+\newcommand{\SimAnnounce}[1]{%
+  \SimAddition{Call $\FMPC.\Announce()$ and $\SimHookCall{sampling}{\Sampling_0.\Reserve}(#1)$.
+  On each honest provider's turn call $\FMPC.\Deliver(\pid^{\mathsf{in}}_{#1,a})$.}}
+\newcommand{\SimBeforeRelease}{%
+For each corrupt provider $a$, set $u_a\gets\SimHookCall{input-encryption}{\InputEncryption_0.\Extract}(s,a,z_{s,a})$
+and call $\FMPC.\Input(s,\pid^{\mathsf{in}}_{s,a},(u_a,\xpub_{s,a}))$.
+Call $\FMPC.\Eval()$. With its public output $\ypub_s$ and list
+$Y_s$ of corrupt recipients' results, compute
+\[
+\thickmuskip=1.5mu\begin{gathered}
+c_s\gets\SimHookCall{state-ciphertext}{\StateCiphertext_0}(s),\;
+\MaskedOutputs_s\gets\SimHookCall{output-pads}{\OutputPads_0.\Close}(s,Y_s),\\
+v_s\gets(c_s,\MaskedOutputs_s,\ypub_s),\;
+X_s\gets\SimHookCall{garbling}{\Garbling_0.\Encode}(s,v_s),\;
+\SimHookCall{sharing}{\Sharing_0.\Open}(s,\InputBits_s,X_s).
+\end{gathered}
+\]}
