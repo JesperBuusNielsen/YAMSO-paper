@@ -5,84 +5,84 @@ The difficulty in replacing $c_s$ by an encryption of $\sigma_s$ is
 that the successor's garbling contains the matching secret key.
 We make this change while the successor is still generated from its
 topology.  Only afterward do we restore the garbling that uses the key.
-The hybrids of Section~\ref{sec:hybrid-lemmas} compare the output bit of
+The hybrids of Section~\ref{sec:new-experiments} compare the output bit of
 the same environment in each complete experiment.  In $H_0$ through $H_6$ the reduction runs $\FMPC$
 internally and hence knows the secret inputs, private outputs, and
 states needed for its challenges.
 
 \paragraph{Restore the plaintexts before the garblings ($H_0$--$H_3$).}
-Start with the simulated execution stopped at the five bad events of Section~\ref{sec:simulator-bad-events}.  Full NCE restores genuine input
-keys and encryptions one provider at a time, including the sender tape
-or receiver key required by the order of corruption and posting.
+Start with the simulated execution and stop it at the first of the five
+\hyperref[sec:sim-bad-new]{bad events of Section~\ref*{sec:sim-new}}.  Full NCE restores genuine input
+keys and encryptions one provider at a time, including the receiver key
+on corruption and, after an honest posting, the sender tape.
 Next embed an IND-CPA challenge key as $\statepk_{s+1}$ and obtain an
 encryption of either $0^{\nu_s}$ or $\sigma_s$.  The ciphertext enters the public
 transcript and the successor's input.  Its secret key is never
 disclosed, and the topology-only simulator for the successor needs
 only its prescribed evaluation result at encoding.  Once every transfer encrypts
-the true state, choose the output pads $r_s$ and outgoing encryption
+the true state, choose the output pads $\boldsymbol r_s$ and outgoing encryption
 coins $\rho_s$ at preparation.  For a still-honest recipient the unused pad is independent of the
-transcript up to closure, so setting $z_{s,j}=\ysec_{s,j}\oplus r_{s,j}$
-has the same law as choosing $z_{s,j}$ uniformly then.
+transcript until evaluation, so setting $M_{s,j}=\ysec_{s,j}\oplus r_{s,j}$
+has the same law as choosing $M_{s,j}$ uniformly then.
 This change of sampling order fixes the constants of $C_s$ before its
 input is known.
 
 \paragraph{Restore the garblings ($H_3$--$H_4$).}
 At preparation the reduction submits the fully specified $C_s$ to
-the adaptive garbling game.  At closure it has the public input string
+the adaptive garbling game. Once the postings are fixed, it has the public input string
 \[
   \InputBits_s=(c_{s-1},\InputRecords_s,\statepk_{s+1}).
 \]
 On a prefix reaching this call, the public and ideal histories give the
-same circuit and the first valid signed records identify the committed
-inputs, except with negligible signature correctness error. At $H_3$,
-$\BadDecryption$ checks the plaintext of each honest posting and the
-state encrypted for the successor. For a corrupt record, $\Extract$ used the same
-key, tape and default rule as $C_s$. In round~1 the state is empty.
+same circuit. The test for $\BadRecord$ checks that the first valid
+record for each still-honest provider contains the message it signed.
+At $H_3$, $\BadDecryption$ checks the plaintext of each such provider's
+ciphertext and the state encrypted for the successor. For a provider
+corrupt at selection, $\Extract$ used the same key, tape and default
+rule as $C_s$. In round~1 the state is empty.
 Consequently
 \[
  C_s(\InputBits_s)=
- \bigl(\PKE.\Enc(\statepk_{s+1},\sigma_s;\rho_s),\,\ysec_s\oplus r_s,\,
+ \bigl(\PKE.\Enc(\statepk_{s+1},\sigma_s;\rho_s),\,\ysec_s\oplus\boldsymbol r_s,\,
        \ypub_s\bigr).
 \]
 This is precisely the tuple previously supplied to $\SimEncode$.
 The garbling game can therefore supply either the simulated encoding or
 the genuine encoding of $\InputBits_s$.  The reduction needs just this
-one encoding to complete the selected sharings at closure.
+one encoding to complete the selected sharings before release.
 
 \paragraph{Restore the deliveries and public sampling ($H_4$--$H_8$).}
 Once all garblings are genuine, the reduction knows both labels for
 every wire at preparation. It can now share them honestly. The sharing
 game gives exactly the same joint distribution of the corrupt members'
 shares seen at preparation and the selected committee's shares opened at
-closure (Definition~\ref{def:sharing-simulation}).  Every delivery plaintext is now available
-when its packet is prepared.  Receiver NCE restores the genuine
-delivery ciphertexts and key-generation tapes, including the tapes
-of members corrupted immediately after speaking.
+release (Definition~\ref{def:sharing-simulation}). Every delivery plaintext
+is now available when its packet is prepared. Receiver NCE restores
+genuine delivery keys and ciphertexts, including the secret keys of
+members corrupted immediately after speaking.
 
-At $H_6$ the source generates honest samples.  With at most $t$ faulty
+At $H_6$ the source generates honest samples.  With at most $t$ initially corrupt
 members per committee, robust reconstruction recovers the nonce and the
 selected encoding except with negligible probability
 (Definition~\ref{def:sharing-robustness}).  Correct evaluation
 and pad decryption then give the ideal task's public and private outputs.
 Here the proof bounds the probability of each first bad event. At reservation an
-early query for $\SampleCircuit_s$ must have guessed its nonce.
-In the experiment stopped at allocation, encryption hides the honest
+early query for $\SampleDesc_s$ must have guessed its nonce.
+Up to the assignment of that nonce committee, encryption hides the honest
 nonce shares, and up to $t$ corrupt shares are independent of the nonce.
 This argument counts even source queries made before the committee was
 assigned. The reductions can return $1$ exactly when a specified event
 occurs first. This carries each of the five bounds back to $H_0$ and
 the decryption bound forward from $H_3$ to $H_6$
-(Section~\ref{sec:guard-hybrid-proof}).
+(Lemmas~\ref{lem:new-constants} and~\ref{lem:new-tests}).
 
 In $H_7$ the protocol uses simulated sampler parameters and oracle
-answers, and in $H_8$ it uses genuine setup and the random oracle.
-To make the comparison using only registered keys and public samples,
-the reduction runs the protocol in the sampler game.  It initially
-retains the simulator's extra private coin evaluations at allocation,
-so the stateful $\SimRO$ sees the same oracle calls.  The sampler's
-consistency guarantee now applies to that execution.  After switching
-to genuine parameters and a fixed random oracle, the extra evaluations
-can be dropped exactly.  Section~\ref{sec:endpoint-hybrid-proof}
-gives this comparison.  Each reduction treats the polynomially many
+answers, and in $H_8$ it uses genuine setup and the random oracle. The private lookup of the nonce tape in $H_6$ made no public
+oracle calls, so omitting it leaves the state of $\SimRO$ unchanged.
+The reduction runs this protocol in the universal sampling game,
+declaring each fresh public sampling computation. The game's consistency check
+bounds the probability that a public sample disagrees with the source.
+Its indistinguishability guarantee justifies the switch to $H_8$
+(Lemma~\ref{lem:new-sampler}). Each reduction treats the polynomially many
 instances reached by its environment, so setup requires bounds only
 on individual samples.

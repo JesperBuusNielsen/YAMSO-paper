@@ -1,71 +1,77 @@
 \subsection{Simulator Overview}
 \label{sec:simulator}
 
-Consider round $s$ on the ideal side of Figure~\ref{fig:model-simulation}.
+Consider round $s$ on the ideal side of Figure~\ref{fig:explicit-executions}.
 The environment expects to see the next garbled circuit (and more that we return to below), as output by the universal sampler. This should happen
-before the providers post their inputs. 
-Fortunately, the simulator knows the circuit to garble at this point, so because we use adaptive garbling, the simulator can prepare a simulated garbled circuit matching the topology of the circuit, even if the inputs are not yet known.
+before the providers post their inputs.
+Fortunately, the simulator knows the wiring of the circuit to garble at this point, so because we use adaptive garbling, the simulator can prepare a simulated garbled circuit matching the topology of the circuit, even if the inputs are not yet known.
 
-Then, once the input are fixed, $\FMPC$ gives the simulator enough information to fix what everyone will see on
-evaluation, including the public inputs to the garbling, as well as the (public) outputs. This happens just before the label committees start speaking.
-Now, using the adaptive garbling property, the simulator can prepare prepare encoded inputs that will cause the simulated garbling to produce the correct outputs.
+Then, once the postings fix the public inputs to the garbling, $\FMPC$ gives the simulator enough information to fix what everyone will see on
+evaluation. This happens just before the label committees start speaking.
+Now, using the adaptive garbling property, the simulator can prepare encoded inputs that will cause the simulated garbling to produce the correct outputs.
 
-A remaining difficulty is that, alreadsy at the beginnin g of the round, the simulator must show the environment a set of ciphertexts intended for the committees that hold (secret shares of) the input labels. This is handled using non-committing encryption as we explain in the following paragraph.
+A remaining difficulty is that, already at the beginning of the round, the simulator must show the environment a set of ciphertexts intended for the committees that hold (secret shares of) the input labels. This is handled using non-committing encryption as we explain in the following paragraph.
 
 
 \paragraph{Preparing the public sample.}
-The simulator runs the ledger in Figure~\ref{fig:model-simulation},
+The simulator runs the ledger in Figure~\ref{fig:explicit-ledger} for the simulated parties,
 using the pids supplied by ideal registration for application parties.
 It runs the universal sampler's $\SimSetup$ and $\SimRO$ while remembering the answer to each exact sampler input.
 
-Recall that each such input contains a nonce $Q_s$ that is initially held in secret-shared form by a nonce committee.
-They get their shares from ciphertexts meant for them, so the simulator can recover the shares and hence $Q_s$, since it
-generates key pairs for the committees itself.
+Recall that the sampler input for $\GarbledRound_s$ contains a nonce $Q_s$ that is initially held in secret-shared form by a nonce committee.
+The simulator runs the sampler's private source. It reads $Q_s$ from
+the first $\lambda$ bits of the tape used to generate the nonce
+committee's encrypted shares. If a previous query already generated
+that sample, the simulator has the original tape.
 
-Before any honest member releases
-its key, it \emph{reserves} the sampler input 
-$\SampleCircuit_s$, which is now complete after $Q_s$ has been added. Recall that 
-$\SampleCircuit_s$ contains $F_s$ (the function to compute), the parties assigned to help compute it, their registered encryption keys (delivery keys) and the nonce $Q_s$. Here, reserved means the simulator wants to program the sampler to output a particular value of its choice on the reserved input.  Any other input gets an ordinary sample output.  
-When the reserved input is called for, the simulator constructs a simulated sampler output. It begins by running the adaptive garbling simulator to prepare
+Before any honest member releases its key, the simulator
+\emph{reserves} the sampler input $\SampleDesc_s$, which is now
+complete after $Q_s$ has been added. This means it records that the
+source should simulate the garbled round on this exact input.
+Any input that has not been reserved gets an ordinary sample.
+On the first query for the reserved input, the simulator constructs a simulated sampler output. It uses the adaptive garbling simulator to prepare
 \[
    (\GC_s,\tau_s)\sample\SimGarble(1^\lambda,\Topo(C_s)).
 \]
 For each label committee with initially corrupt set $I$, it runs
 $(u_I,\tau)\sample\SimShare(I)$ and encrypts those members' shares $u_I$.
 It retains $\tau$ for that committee.  Each honest member's packet is
-a ciphertext computed from its delivery key, which was constructed for receiver Non-Committing Encryption (NCE).  
-In the same way, the simulator also prepares a ciphertext for each output recipient (that in real life would contain a one-time pad for its private output). Finally, it constructs a
+the ciphertext prepared with its delivery key by receiver non-committing encryption (NCE).
+In the same way, the simulator prepares a ciphertext for each honest output recipient (that in real life would contain a one-time pad for its private output). For a corrupt recipient it encrypts an actual pad. Finally, it constructs a
 fresh full-NCE public key for each input provider.
 
-The final simulated sampler output consists of $\GC_s$, all the NCE ciphertexts and the NCE public keys for input providers.
+The final simulated sampler output consists of $\GC_s$, the public state key $\statepk_s$, all the NCE ciphertexts and the NCE public keys for input providers.
 
-\paragraph{Committing the inputs.}
+\paragraph{Selecting the inputs.}
 For each honest input provider in a given round, the ideal task reports the public component of the input. The simulator signs
-that component together with a NCE ciphertext it constructs from the public key it generated earlier for that provider.  The resulting posting commits the selected input in $\FMPC$.  If corruption follows, $\FMPC$
+that component together with the NCE ciphertext prepared with that provider's public input-encryption key. If corruption follows, $\FMPC$
 reveals the secret component and the simulator explains the posted
-ciphertext as one that contains that value.
+ciphertext as one that contains that value. The same explanation gives
+the provider's encryption coins and the matching decryption key.
 
-If the provider is corrupt at the time when the inputs get fixed, the simulator uses the fact it knows a decryption key corresponding to the public key it assigned to the provider.
-So, it can decrypt the provider's encrypted input and submit it to 
-$\FMPC$.  There may also be a public input component, note here that there is a signature binding the public component to the ciphertext. The
-first valid record remains binding even if its signer is corrupted
-immediately afterward.
+For a provider corrupt at selection, the simulator decrypts any
+selected ciphertext with the same key, tape and default rule as $C_s$.
+A failed decryption gives a zero secret input and leaves the public component intact.
+It submits the resulting secret input together with the signed public
+component to $\FMPC$ using $\Input(s,\pid,x)$. If no record was accepted
+it submits the default pair. The first valid record remains binding
+even if its signer is corrupted immediately afterward.
 
 \paragraph{Opening one encoding.}
-At input closure, $\FMPC$ supplies the common output $\ypub_s$ and
+On $\Eval()$, $\FMPC$ supplies the common output $\ypub_s$ and
 the output bits of corrupt recipients.  The simulator picks a uniform
-masked bit string $z_{s,j}$ for each still-honest recipient.  For a corrupt
+masked bit string $M_{s,j}$ for each still-honest recipient.  For a corrupt
 recipient it uses the already fixed pad and sets
-$z_{s,j}=\ysec_{s,j}\oplus r_{s,j}$.  With $z_s$ the resulting vector
+$M_{s,j}=\ysec_{s,j}\oplus r_{s,j}$.  With $\MaskedOutputs_s$ the resulting vector
 and $\nu_s$ the public outgoing state length, it uses the adaptive garbling simulator to compute
 \[
    c_s\sample\PKE.\Enc(\statepk_{s+1},0^{\nu_s}),\qquad
-   X_s\sample\SimEncode(\tau_s,(c_s,z_s,\ypub_s)).
+   X_s\sample\SimEncode(\tau_s,(c_s,\MaskedOutputs_s,\ypub_s)).
 \]
 The same $c_s$ becomes a public input to the successor.  The simulator
 can thus pass state ciphertexts between rounds without learning the actual state
 $\sigma_s$.  If an honest recipient is later corrupted, its ideal
-record supplies $\ysec_{s,j}$, fixing the pad $r_{s,j}=z_{s,j}\oplus
+record supplies $\ysec_{s,j}$, fixing the pad $r_{s,j}=M_{s,j}\oplus
 \ysec_{s,j}$. The ciphertext generated earlier for this party can be explained as containing $r_{s,j}$  by receiver NCE.
 
 Write $X_s=(\GarbleAux,\widehat L_1,\ldots,\widehat L_{\NumInputWires_s})$,
@@ -78,6 +84,6 @@ to obtain the remaining shares (Definition~\ref{def:sharing-simulation}).
 Using receiver NCE, it explains each honest member's packet as its resulting
 share \emph{before} that member posts its key.
 Reconstruction therefore releases only one encoding $X_s$.  The other
-committee's honest members remain silent.  Figure~\ref{fig:simulated-schedule-events}
-gives the calls at input closure.  Section~\ref{sec:simulator-details}
-gives the clock events and the tapes and histories disclosed on corruption.
+committee's honest members remain silent.  Figure~\ref{fig:sim-synchronous-new},
+step~4(a), gives the calls just before release. Section~\ref{sec:sim-new}
+gives the full simulator, including what it discloses on corruption.

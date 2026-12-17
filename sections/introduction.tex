@@ -20,8 +20,7 @@ everything.  But note that not everyone needs to speak!  An initially honest
 party assigned only to help with the computation can remain silent
 forever and keep its secrets.
 We therefore call our new model \emph{You At most Speak Once} (YASO).
-YOSO already permits silence, but without erasure. By contrast, in YASO,
- the decision to leave
+YOSO already permits silence. In YASO, the decision to leave
 some roles silent becomes part of the protocol's protection.
 On a very intuitive level, one can see already now that garbled circuits 
 might be useful  in this context: garbling is based on having
@@ -94,7 +93,8 @@ can cover the delay while the next batch is prepared.
 \paragraph{The ledger and corruption model.}
 In our model, we assume a synchronous public ledger. It supplies a setup string, generates
 key pairs at registration, and records public keys and messages.  Everyone sees the same
-record.  Each honest party posts at most once, and subsequent corruption
+record through the latest ledger tick. The adversary can also see postings
+made since that tick. Each honest party posts at most once, and subsequent corruption
 cannot withdraw or overtake an honest posting.  Parties retain their
 secret state and randomness.
 
@@ -114,14 +114,16 @@ speaker.
 We treat the application parties differently from the computation parties
 because application roles are often tied to particular physical users, whereas
 computation parties can be virtual machines that are installed at various locations
-only for the purpose of helping with the computation.  Therefore, we allow
-the adversary to corrupt any input provider or output recipient at any
-time, even while silent.  It may also choose to leave them honest, in
+only for the purpose of helping with the computation. In our protocol,
+application parties announce their identifiers at registration. From then on,
+the adversary may corrupt any input provider or output recipient, even
+while silent.  It may also choose to leave them honest, in
 which case their private data must remain protected.
 
 \paragraph{The task and construction.}
-Our protocol UC-realizes ongoing MPC in the public ledger model
-(Theorem~\ref{thm:yaso-mpc}).
+Under the synchronous scheduling and timely-input conventions of
+Section~\ref{sec:yaso-model-new}, our protocol UC-realizes ongoing MPC
+in the public ledger model (Theorem~\ref{thm:yaso-mpc-new}).
 
 In each round the goal is to apply securely a public Boolean circuit to the current private
 state and new secret inputs. It produces the next state, private outputs
@@ -157,18 +159,20 @@ description. Crucially, the sampler ensures that the  coins used for
 the garbling remain protected. The description
 fixes the circuit to compute in this round and the participants' registered encryption keys
 (their \emph{delivery keys}) before a fresh committee releases a nonce
-that forms the final part of the input to the sampler. The nonce ensures that each
-garbled circuit is sampled with its own independent random coins.
+that forms the final part of the input to the sampler. The nonce keeps
+this input unpredictable until release.
 
 
 An input provider posts a signed input record containing its public input together 
 with an encryption of its secret input under the key that comes with the garbling. 
-These input records, incoming state ciphertext,
-and the successor key form public input bits to the garbled circuit.
+The acceptance bits and ciphertexts selected from these records,
+the incoming state ciphertext and the successor key form the public
+input to the garbled circuit.
 For each input wire, the sampler has (robustly) secret-shared the two wire labels 
 $L_0, L_1$ among disjoint committees $C_0, C_1$ 
 by encrypting each share under the public keys of the members.
-For input bit $b$, members of $C_b$ post their shares so anyone can reconstruct $L_b$. 
+For input bit $b$, members of $C_b$ post their decryption keys so
+anyone can recover their shares and reconstruct $L_b$.
 Honest members of the other committee stay silent and are never
 reassigned. Corrupting every speaker still yields no honest share of the
 unused label.
@@ -179,8 +183,8 @@ private output by masking with a pad encrypted to its recipient, where the sampl
 generates the ciphertext.
 
 We use non-committing encryption to let the simulator explain a party's
-encryption coins if it is corrupted after an honest posting (or decrypt its submission if
-corruption comes first). Committee shares and output pads need only
+encryption coins if it is corrupted after an honest posting and decrypt
+the selected submission of a corrupt provider. Committee shares and output pads need only
 receiver non-committing encryption. We note that full NCE can be done with
 constant ciphertext
 expansion for long inputs~\cite{BrakerskiEtAl2020ConstantNCE}.

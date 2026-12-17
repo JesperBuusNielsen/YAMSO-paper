@@ -71,55 +71,28 @@
 \newcommand{\SimOpenShare}{\mathsf{SimOpenShare}}
 \newcommand{\Prepare}{\mathsf{Prepare}}
 \newcommand{\Recover}{\mathsf{Recover}}
-\newcommand{\Release}{\mathsf{Release}}
 \newcommand{\ESCR}{\mathsf{ESCR}}
 \newcommand{\Coin}{\mathsf{Coin}}
 \newcommand{\Labels}{\mathsf{Labels}}
 \newcommand{\InputBits}{\mathsf{InputBits}}
 \newcommand{\Inputs}{\mathsf{Inputs}}
-\newcommand{\Select}{\mathsf{Select}}
 \newcommand{\CheckRecord}{\mathsf{Check}}
 \newcommand{\RoleAssignment}{\mathsf{RoleAssignment}}
-\newcommand{\SubmitInput}{\mathsf{Submit}}
 \newcommand{\ctx}{\mathsf{ctx}}
-\newcommand{\WhenField}{When}
-\newcommand{\WhatField}{What}
-\newcommand{\ValueField}{Value}
-\newcommand{\SubprotocolHeading}[1]{%
-  \par{\centering\textbf{Sub-protocol:} $#1$\par}\smallskip}
-\newcommand{\GadgetHeading}[1]{%
-  \par\smallskip{\centering\normalfont\scshape #1\par}\smallskip}
 
 \newcommand{\CPAGame}{\mathsf{CPAGame}}
 \newcommand{\Challenge}{\mathsf{Challenge}}
 
 % Ledger notation.
 \newcommand{\FLedger}{\mathcal F_{\mathsf{Ledger}}}
-\newcommand{\FClock}{\mathcal F_{\mathsf{Clock}}}
 \newcommand{\crs}{\mathsf{crs}}
-\newcommand{\WhosTurn}{\mathsf{WhosTurn}}
-\newcommand{\NoMsg}{\mathsf{NoMsg}}
 \newcommand{\CRS}{\mathsf{CRS}}
 \newcommand{\Gen}{\mathsf{Gen}}
-\newcommand{\Schedule}{\mathsf{Schedule}}
-\newcommand{\Roles}{\mathsf{Roles}}
-\newcommand{\Allocate}{\mathsf{Allocate}}
-\newcommand{\AllocRound}{\mathsf{allocRound}}
-\newcommand{\CoinPhase}{\mathsf{CoinPhase}}
-\newcommand{\InputPhase}{\mathsf{InputPhase}}
-\newcommand{\LabelPhase}{\mathsf{LabelPhase}}
-\newcommand{\OutputPhase}{\mathsf{OutputPhase}}
-\newcommand{\PublicData}{\mathsf{PublicData}}
 \newcommand{\CoinPackets}{\mathsf{CoinPackets}}
 \newcommand{\PostedKeys}{\mathsf{PostedKeys}}
-\newcommand{\PostedMessages}{\mathsf{PostedMessages}}
-\newcommand{\ComputationStep}{\mathsf{ComputationStep}}
-\newcommand{\ApplicationStep}{\mathsf{ApplicationStep}}
 \newcommand{\Register}{\mathsf{Register}}
 \newcommand{\Input}{\mathsf{Input}}
 \newcommand{\Read}{\mathsf{Read}}
-\newcommand{\Activate}{\mathsf{Activate}}
-\newcommand{\EndRound}{\mathsf{EndRound}}
 \newcommand{\Tick}{\mathsf{Tick}}
 \newcommand{\Post}{\mathsf{Post}}
 \newcommand{\Message}{\mathsf{Message}}
@@ -127,13 +100,6 @@
 \newcommand{\Application}{\mathsf{application}}
 \newcommand{\Computation}{\mathsf{computation}}
 \newcommand{\Class}{\mathsf{class}}
-\newcommand{\History}{\mathsf{history}}
-\newcommand{\PendingOutputs}{\mathsf{pendingOutputs}}
-\newcommand{\MaySpeak}{\mathsf{MaySpeak}}
-\newcommand{\MustRun}{\mathsf{MustRun}}
-\newcommand{\HasRun}{\mathsf{HasRun}}
-\newcommand{\HasSpoken}{\mathsf{HasSpoken}}
-\newcommand{\Corrupted}{\mathsf{corrupt}}
 
 % Application interface.
 \newcommand{\NumInputRoles}{\mathsf{ir}}
@@ -167,7 +133,6 @@
 \newcommand{\SignMessage}{\mathsf{SignMessage}}
 \newcommand{\Forge}{\mathsf{Forge}}
 \newcommand{\InputRecord}{\mathsf{InputRecord}}
-\newcommand{\DefaultInput}{\mathsf{DefaultInput}}
 
 % Ideal MPC task commands and retained state.
 \newcommand{\RegisteredPids}{\mathsf{RegisteredPids}}
@@ -185,18 +150,7 @@
 \newcommand{\RoundNotice}{\mathsf{RoundNotice}}
 \newcommand{\Output}{\mathsf{Output}}
 \newcommand{\Announce}{\mathsf{Announce}}
-\newcommand{\Proceed}{\mathsf{Proceed}}
-\newcommand{\ReadyTick}{\mathsf{ReadyTick}}
-\newcommand{\InputStart}{\mathsf{InputStart}}
-\newcommand{\InputClose}{\mathsf{InputClose}}
-\newcommand{\OutputTick}{\mathsf{OutputTick}}
 \newcommand{\Deliver}{\mathsf{Deliver}}
-\newcommand{\NextRound}{\mathsf{NextRound}}
-\newcommand{\ChosenInput}{\mathsf{ChosenInput}}
-\newcommand{\CommittedInput}{\mathsf{CommittedInput}}
-\newcommand{\SelectedInput}{\mathsf{SelectedInput}}
-\newcommand{\CommitInput}{\mathsf{CommitInput}}
-\newcommand{\CorruptInput}{\mathsf{CorruptInput}}
 
 % Named replacements in the simulator and hybrid experiments.
 \newcommand{\Sampling}{\mathsf{Sampling}}
@@ -209,7 +163,6 @@
 \newcommand{\BadCommittee}{\mathsf{BadCommittee}}
 \newcommand{\BadEarlyQuery}{\mathsf{BadEarlyQuery}}
 \newcommand{\BadRecord}{\mathsf{BadRecord}}
-\newcommand{\BadForgery}{\mathsf{BadForgery}}
 \newcommand{\BadSample}{\mathsf{BadSample}}
 \newcommand{\BadRelease}{\mathsf{BadRelease}}
 \newcommand{\BadDecryption}{\mathsf{BadDecryption}}
@@ -233,7 +186,6 @@
 \newcommand{\HookBox}[1]{\begingroup
   \setlength{\fboxsep}{1pt}\setlength{\fboxrule}{.4pt}%
   \fcolorbox{LedgerHookBlue}{LedgerHookBlue!6}{\textcolor{LedgerHookBlue}{$#1$}}\endgroup}
-\newcommand{\LedgerHook}[2]{\hyperref[hook:#1]{\HookBox{#2}}}
 \newcommand{\SimAddition}[1]{\par\smallskip\noindent
   \begingroup\setlength{\fboxsep}{3.2pt}\setlength{\fboxrule}{.45pt}%
   \fcolorbox{LedgerSimPlum!65}{LedgerSimPlum!5}{%

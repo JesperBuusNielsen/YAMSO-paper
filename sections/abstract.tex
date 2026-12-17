@@ -12,14 +12,14 @@ parties help run the protocol and have no application inputs or outputs.
 Each is independently corrupt at registration with probability $p$.
 An initially honest computation party can be corrupted after it speaks.
 Application parties supply inputs or receive outputs and can be corrupted
-at any time.
+as soon as they announce their identifiers at registration.
 For every fixed $p<1/2$, we give a construction for ongoing computation
 with no advance bound on the number of I/O rounds.  It is based on
 adaptively secure garbled circuits where we use
 universal sampling to remove the need for a garbler that would know secret
 data.
 Inputs are  provided in encrypted form for the circuit to decrypt internally.
- Randomly chosen committees release input labels for the garbling and protect
+Separate committees release input labels for the garbling and protect
 unused labels by remaining silent.  The aim is to understand what remains
 possible without erasure and to identify techniques for more practical
 constructions.

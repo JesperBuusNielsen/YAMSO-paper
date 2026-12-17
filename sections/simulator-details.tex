@@ -1,306 +1,358 @@
-\section{Simulator}
-\label{sec:simulator-details}
+\subsection{Simulator}
+\label{sec:sim-new}
 
-The simulator $\mathcal S$ runs a local copy of $\FLedger[\Pi]$ to answer
-the environment's ledger commands. Figure~\ref{fig:model-simulation}
-shows the messages $\mathcal S$ exchanges with the environment and with
-$\FMPC$. A blue box marks a call where $\mathcal S$ substitutes its own
-computation for a protocol operation. We group these calls into seven
-\emph{hooks}. The simulator uses version~$0$ of each hook. The proof
-changes their versions to recover the protocol. Grey boxes mark simulator
-bookkeeping, including commands to $\FMPC$. The unmarked protocol operations
-run as written.
+Consider the ideal execution in Figure~\ref{fig:explicit-executions}.
+The environment $\mathcal Z$ sends the simulator $\mathcal S$ the
+instructions it would give the dummy adversary. To answer them,
+$\mathcal S$ runs a copy of the ledger of Figure~\ref{fig:explicit-ledger}
+and of the parties of Figure~\ref{fig:new-public-data}. Honest application
+inputs and outputs pass through $\FMPC$. For instance, when
+$\mathcal Z$ gives an input to an honest provider, $\mathcal S$ learns only
+$(s,\pid,\xpub_{s,a})$. It has to post a signed ciphertext on the
+provider's turn and may later have to explain the encryption coins.
 
+We call the algorithms that replace cryptographic operations in these
+copies \emph{hooks}. Table~\ref{tab:sim-hooks-new} lists seven hooks.
+The simulator uses version~$0$ of each. The proof restores the protocol
+operations in the order given in Section~\ref{sec:new-experiments}. In the figures a \HookBox{\mathsf{blue\ box}} marks a
+hook call and a \SimShort{grey box} marks the simulator's additional
+instructions, including its exchanges with $\FMPC$. The unmarked
+instructions are those of the protocol.
 
+\begin{table}[htbp]
+\caption{Where the simulator changes the computation. Step numbers refer to
+Figure~\ref{fig:new-public-data}, item numbers to Definition~\ref{def:new-round-sample}.}
+\label{tab:sim-hooks-new}
+\centering\small\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{.17\linewidth}>{\raggedright\arraybackslash}p{.30\linewidth}>{\raggedright\arraybackslash}p{.28\linewidth}@{}}
+Hook & Location & Simulator & Protocol\\\hline
+$\Sampling$ & $\CRS$, every oracle query & Simulate $U,H$. Reserve in steps 1, 2 and 6. & Run $\Setup^H$ and answer with $H$.\\
+$\InputEncryption$ & Item 1, steps 3--4 & Prepare a ciphertext and explain it on corruption. & Encrypt the secret input.\\
+$\StateCiphertext$ & Item 2, step 4 & Encrypt $0^{\nu_s}$. & Encrypt $\sigma_s$.\\
+$\OutputPads$ & Item 2, step 4 & Choose a masked string for an honest recipient. & Mask the result with a fresh pad.\\
+$\Garbling$ & Item 2, step 4 & Use the topology and the desired result. & Garble $C_s$ and encode $\InputBits_s$.\\
+$\Sharing$ & Item 3, step 4 & Complete the selected sharings at release. & Share both labels at preparation.\\
+$\Deliveries$ & $\Gen$, item 3 & Prepare a ciphertext with each key and explain its plaintext later. & Encrypt each share or pad under its recipient's key.
+\end{tabular}
+\end{table}
 
-\subsection{Execution logistics}
-\label{sec:simulator-logistics}
+\subsubsection{Simulating a ledger round.}
+The simulated ledger uses Figure~\ref{fig:sim-parameters-new} in place
+of Figure~\ref{fig:new-ledger-parameters}. It obtains each application
+pid from $\FMPC.\Register()$ and generates computation pids locally.
+First the simulator returns the public key to $\mathcal Z$.
+On resumption the ideal task announces an application pid through
+its dummy party (Section~\ref{sec:new-mpc-realization}).
+A simulated decryption key can initially be missing, written $\_$.
+The simulator fills this entry in the private registration message
+before the party first posts the key or the shell discloses it.
 
-In Figures~\ref{fig:simulated-ledger} and~\ref{fig:simulated-ledger-execution},
-$\mathcal Z$ issues the commands addressed to the simulated ledger and
-receives the ledger's replies on that interface. The simulator uses the party steps of
-Figure~\ref{fig:simulated-parties} and the schedule of
-Figure~\ref{fig:protocol-schedule}. Figure~\ref{fig:simulated-schedule-events}
-gives its responses to schedule events and notices from $\FMPC$.
-Initialization calls the CRS algorithm in Figure~\ref{fig:simulated-crs}.
-The simulator answers public oracle queries using $\SimRO$. Its private
-source $\SimSample(d)$ supplies samples to $\SimSetup$ and $\SimRO$
-(Figure~\ref{fig:simulated-source}). At allocation, $\mathcal S$ reserves
-the exact description $\SampleCircuit_s$ so the source will use the
-simulator's hooks when it first samples this round. For an unreserved
-description $d$, the source runs $d$ on a fresh random tape at its first
-lookup. In either case it reuses its first answer.
+\paragraph{Where to change a sample.}
+The environment can evaluate $\Sample$ on its own as soon as it learns
+$Q_s$. Waiting for a party to sample in step~2(a) or~3(a) may therefore
+be too late. Instead $\mathcal S$ runs the sampler simulators
+$\SimSetup$ and $\SimRO$ of Section~\ref{sec:universal-samplers}
+with the private source of Figure~\ref{fig:sim-source-new}.
+When the roles of $F_s$ are assigned, $\mathcal S$ learns $Q_s$ from
+the source's random tape for the nonce sample. It \emph{reserves}
+$\SampleDesc_s$ by recording which exact description the source should
+simulate for $s$. This happens before the first honest nonce key is
+posted. Whoever first asks for the garbling, the public computation
+remains $\Sample^H(U,\SampleDesc_s)$.
 
-At tick $\InputStart_s$, $\FMPC$ sends $(\SelectedInput,s,a,j)$ for each
-provider, with $j=\bot$ if it selected no input. $\ApplicationStep$ uses
-that notice when the provider is activated in the slot following the tick
-(Figure~\ref{fig:mpc-execution}, \emph{Clock tick}, item~4).
-At input closure the simulator needs both the public $\InputBits_s$ and
-the ideal result before it can prepare the label release
-(Figure~\ref{fig:simulated-schedule-events}).
+Only the garbling description is reserved. The nonce sample contains
+genuine encryptions of shares of $Q_s$. In the garbling sample,
+$\mathcal S$ prepares ciphertexts for both labels of each wire before
+it knows which one to release. It completes the selected sharings in
+step~4(a).
 
-For each provider $a$ in round $s$, the simulated ledger tracks whether
-the provider's input is committed. It marks this input committed when the honest
-provider posts (also during $\EndRound$) or when $\mathcal S$ sends
-$\CorruptInput(s,a,x)$ to $\FMPC$.
+The first private lookup of $\SampleDesc_s$ fixes all packets, even
+if no party has yet evaluated $\Sample$. Consider a recipient still
+honest at that lookup but corrupted before step~4(a). The simulator
+chooses a fresh pad, gives the adversary a key opening the existing
+packet to that pad, and uses the same pad in step~4(a).
 
-\input{figures/simulated-ledger}
+\input{figures/simulator}
 
-\subsection{Replacement hooks}
-\label{sec:simulator-hooks}
+\paragraph{Two kinds of ticks.}
+Figure~\ref{fig:sim-synchronous-new} interleaves instructions for
+$\mathcal S$ with the protocol. On a ledger tick, append the tick and
+run the common calculations for the new ledger round, stopping at a
+wait if the keys are insufficient. Resume there on the first ledger
+tick with enough keys. On a party tick, execute that party's action
+for this step if it is honest. For instance, $\Announce()$ runs once
+when roles are assigned, and each honest provider gets its notice via
+$\Deliver$ on its own turn. For a corrupt party $\mathcal S$ relays
+the environment's instructions as the dummy adversary would.
+In particular $\mathcal Z$ chooses its postings. A ledger $\Post(m)$
+appends $(\Message,m)$ and an adversarial $\Read()$ returns the live
+$L$, even between party turns.
 
-A \emph{designated sample} is the private source's answer for a reserved
-round description. It has the five fields of $\GarbledRound_s$ in
-Figure~\ref{fig:distribution-circuit}. The simulator halts on the first
-bad event detected by the tests in Section~\ref{sec:simulator-bad-events}.
+\paragraph{When to evaluate.}
+At the tick ending step~3 the postings determine $\InputBits_s$.
+For each provider now corrupt, the simulator overwrites its ideal input
+using the record selected in step~4(a). In particular, if the provider
+was corrupted after giving an input but before posting and no record
+verifies, the simulator explicitly supplies $(0^{\ell_{s,a}},\epsilon)$.
+The original input would otherwise remain in $\FMPC$.
+After $\Eval()$, $\mathcal S$ knows the public result and the private
+results for corrupt recipients. This suffices to prepare the entire
+garbled output and hence the selected encoding $X_s$ before any
+honest member posts a label key. At the tick ending step~4,
+$\Publish()$ makes the new pair readable even to an application party
+asked to read before its first turn in step~5.
 
-Write $\ncek_P$ for the RNCE public key of registered pid $P$ (the first
-component for an application pid). The plaintext of a share packet is the
-padded share encoding of $\ESCR$. For a pad bit $r$, the plaintext is
-$r\mathbin\|0^{\ell_{\mathsf{del}}-1}$. With a simulated delivery key,
-$\mathcal S$ obtains a reserved ciphertext at registration.
-The first $\Deliveries_0.\Packet(P,m)$ fixes the share or pad ciphertext
-$D_P$ included in the round sample. If the receiver secret key is still
-unset, $\Packet$ uses the reserved ciphertext.
-To fix a still-missing receiver secret key and its generation tape,
-$\Deliveries_0.\Bind(P,m)$ explains the registration ciphertext as an
-encryption of $m$ and caches the result.
+\paragraph{Public computations.}
+For each public sampling instruction, $\mathcal S$ runs $\Sample$ once
+at the corresponding ledger tick. It saves the sample and its sequence
+of oracle queries and answers for all simulated parties, including late
+registrants. Each party has an independent tape for local decryptions,
+including those during catch-up. The simulator checks the public
+values before using them, as specified under \hyperref[sec:sim-bad-new]{\emph{Bad events}} below.
 
+\subsubsection{The seven hooks.}
+\label{sec:sim-hooks-new}
+
+The simulator uses the following algorithms in
+Figures~\ref{fig:sim-parameters-new}--\ref{fig:sim-synchronous-new}.
+All state is local to $\mathcal S$ and indexed by the
+registration, description or I/O round in question. Distinct calls
+use independent fresh coins unless they explicitly reuse a value.
+
+\paragraph{Delivery keys.}\phantomsection\label{newhook:deliveries}
+For a registered pid $P$, write $\ncek_P$ for its delivery key. The simulator obtains
+a ciphertext $\widetilde c_P$ together with this public key. If it uses
+that ciphertext for a share or pad, it can decide on the plaintext as
+late as the first disclosure of the receiver key. If it needs the key
+first, it explains the unused ciphertext as an encryption of zero.
 \begin{description}
-\item[$\Sampling_0$.]\phantomsection\label{hook:sampling}
- Replace public setup and oracle answers.  Maintain a sample table $T$
- indexed by exact descriptions, and a reservation table $R$.
- \begin{enumerate}
- \item For $\SimSample(d)$, execute Figure~\ref{fig:simulated-source}.
- \item $\Setup()$ runs
-   $(U,\SimState_U)\sample\SimSetup^{\SimSample}(1^\lambda)$
-   and returns $U$ to $\CRS$. On $\QueryRO(q)$, run
-   $(a,\SimState_U)\sample\SimRO^{\SimSample}(\SimState_U,q)$ and return $a$.
- \item $\Reserve(s)$ takes the newly fixed allocation. Halt on $\BadCommittee$.  For each initially honest
-   nonce member $P$, call $\Deliveries_0.\Bind(P,0^{\ell_{\mathsf{del}}})$
-   to obtain its receiver secret key. Here zero explains the unused
-   registration ciphertext. The following $\Coin.\Prepare$ call supplies
-   the actual encrypted nonce shares. Compute $\boldsymbol c\gets
-   \Coin.\Prepare(U,\boldsymbol{\pk}^{\mathsf{coin}}_s)$ and
-   $Q_s\gets\Coin.\Recover(\boldsymbol c,\boldsymbol{\sk}^{\mathsf{coin}}_s)$,
-   using all nonce members' receiver secret keys. Halt on $\BadRelease$.
-   Form $d=\SampleCircuit_s$ from this nonce and the allocation.
-   Halt on $\BadEarlyQuery$. Set $R[d]=s$.  Finish before any honest nonce member speaks.
- \end{enumerate}
+  \item[$\Deliveries_0.\Register(\Class)$.]
+  For $\Application$, call $\FMPC.\Register()$ and pass a rejection
+  back to the ledger. On success take $P=(\ncek_P,\sigvk_P)$ and
+  $(\widetilde c_P,\tau_P,\sigsk_P)=\PIDtrp_P$ from its reply.
+  Return $(P,(\_,\sigsk_P))$.
+  For $\Computation$, draw
+  \[
+     (\ncek_P,\widetilde c_P,\tau_P)\sample\RNCE.\SimNCE(1^\lambda),
+     \qquad P=\ncek_P,
+  \]
+  and return $(P,\_)$. Keep the private data only for accepted registrations.
 
-\item[$\InputEncryption_0$.]\phantomsection\label{hook:input-encryption}
- This hook generates the input-encryption key published in the round
- sample and the ciphertext used in an honest posting. On corruption it
- can explain an honest sender's tape or recover the key used to extract
- a corrupt provider's input.
- \begin{enumerate}
- \item $\Prepare(s,a)$ replaces input-key generation in
-   $\SampleCircuit_s$ by
-   $(\inputpk_{s,a},\widetilde c_{s,a},\tau_{s,a})
-      \sample\SNCE.\SimNCE(1^\lambda)$ at length $\ell_{s,a}$.
-   Retain these values and draw the prescribed independent decryption
-   tape $\delta_{s,a}$ of Figure~\ref{fig:distribution-circuit}, item~2.
-   If the provider is already corrupt, call $\Corrupt(s,a,\bot)$ now.
-   Return $\inputpk_{s,a}$.
- \item $\Post(s,a,\xpub)$ replaces the input interaction's ciphertext
-   by $\widetilde c_{s,a}$.  Using the prescribed context
-   $\ctx_{s,a}=(\sid,s,a,\SampleCircuit_s)$, form
-   \[
-     q=\InputRecord(\ctx_{s,a},\xpub,\widetilde c_{s,a}).
-   \]
-   Sign $q$ with the provider's registered signing key and fresh coins to
-   obtain $\sig$. Record the coins on the provider's signing subtape and $q$ as
-   honestly signed. Mark the provider as having posted honestly.  Return $(q,\sig)$.
- \item $\Corrupt(s,a,m)$: after an honest posting, obtain and cache
-   the sender tape from $\SNCE.\ExplainNCE(\tau_{s,a},m)$, where $m$
-   is the committed secret input supplied on corruption.  If no honest
-   posting occurred, instead explain $0^{\ell_{s,a}}$, rerun
-   $\SNCE.\KeyGen$ with its receiver tape, and retain
-   $\inputsk_{s,a}$ internally.  Its reserved ciphertext is unused.
-   The input-decryption key and tape are not input-provider state.
- \item $\Extract(s,a,c)$ uses this retained receiver key and
-   $\delta_{s,a}$ to compute $\SNCE.\Dec(\inputsk_{s,a},c;\delta_{s,a})$;
-   replace a result outside $\bits^{\ell_{s,a}}$ by $0^{\ell_{s,a}}$.
-   Return the resulting secret input.
- \end{enumerate}
+  \item[$\Deliveries_0.\Packet(P,m)$.]
+  If $P$'s receiver key is missing, return $\widetilde c_P$.
+  Otherwise return a fresh $\RNCE.\Enc(\ncek_P,m)$.
+  This call occurs once for each label member or recipient in the
+  reserved sample. In the first case $m$ may be $\bot$.
 
-\item[$\StateCiphertext_0$.]\phantomsection\label{hook:state-ciphertext}
- $\Prepare(s)$ returns immediately. At input closure $\StateCiphertext_0(s)$
- samples the outgoing state-encryption coins and returns
- \[
-   c_s\sample\PKE.\Enc(\statepk_{s+1},0^{\nu_s}).
- \]
- This is the state-ciphertext component supplied to the garbling hook.
- State-transfer key generation in $\SampleCircuit$ is unchanged.
-
-\item[$\OutputPads_0$.]\phantomsection\label{hook:output-pads}
- Replace pad generation and masked-output calculation.  Retain
- $r_{s,j},z_{s,j}$, initially unset, for each recipient.
- \begin{enumerate}
- \item $\Prepare(s)$ runs once at the pad draw in step~2 of
-   $\SampleCircuit_s$.  Cache its returned vector as the output packets
-   used in step~4.
-   For each recipient $P=\pid^{\mathsf{out}}_{s,j}$ whose receiver
-   secret key is already fixed, draw $r_{s,j}\sample\bits$ and let $m$
-   be its padded encoding.  Otherwise leave the pad unset and set $m=\bot$.
-   Set $\OutputPackets_{s,j}\gets\Deliveries_0.\Packet(P,m)$.
-   Return the resulting output-packet vector.
- \item $\Close(s,\boldsymbol y^{\mathsf{cor}}_s)$ sets each unset
-   $z_{s,j}$ uniformly if its pad is unset; otherwise set
-   $z_{s,j}=y^{\mathsf{cor}}_{s,j}\oplus r_{s,j}$.
-   In this latter case the recipient has already been corrupted.
-   Return $z_s$.
- \item $\Corrupt(s,j,y)$: if the source has yet to fix the output ciphertext
-   for this recipient,
-   call $\Deliveries_0.\Bind(\pid^{\mathsf{out}}_{s,j},
-   0^{\ell_{\mathsf{del}}})$ and return.  Otherwise, if the pad is unset,
-   choose it uniformly when $z_{s,j}$ is unset, and set
-   $r_{s,j}=z_{s,j}\oplus y$ when $z_{s,j}$ is fixed.  In the latter
-   case $y$ is supplied by the ideal corruption record.  Call
-   $\Deliveries_0.\Bind(\pid^{\mathsf{out}}_{s,j},
-   r_{s,j}\mathbin\|0^{\ell_{\mathsf{del}}-1})$.
- \end{enumerate}
-
-\item[$\Garbling_0$.]\phantomsection\label{hook:garbling}
- Replace the garbling and input encoding.
- The call $\Prepare(s)$ returns $\GC_s$ and retains $\tau_s$, using
- $(\GC_s,\tau_s)\sample\SimGarble(1^\lambda,\Topo(C_s))$,
- computing the topology from the public dimensions and Boolean template.
- No secret constants need to be instantiated.
- The one call $\Encode(s,(c_s,z_s,\ypub_s))$ computes and retains
- \[
-   X_s\sample\SimEncode(\tau_s,(c_s,z_s,\ypub_s)).
- \]
- Retain the prescribed evaluation result $(c_s,z_s,\ypub_s)$ for the
- later release test and return the input encoding $X_s$.
-
-\item[$\Sharing_0$.]\phantomsection\label{hook:sharing}
- Replace $\Labels.\Prepare$ and the later determination of selected
- share packets.  Let $I_{s,w,b}$ index the initially corrupted members.
- \begin{enumerate}
- \item $\Prepare(s)$ runs $(u_I,\tau_{s,w,b})\sample\SimShare(I)$
-   independently for each $(w,b)$, with $I=I_{s,w,b}$.
-   For member $P=\pk_{s,w,b,i}$, let $m$ be the padded encoding of $u_i$ if
-   $i\in I$, and $\bot$ otherwise.  Set its entry of
-   $\LabelPackets_s$ to $\Deliveries_0.\Packet(P,m)$.
-   Return this array and retain each committee's shares $u_I$ and state
-   $\tau_{s,w,b}$.
- \item $\Open(s,x,X_s)$ parses
-   $X_s=(\GarbleAux,\widehat L_1,\ldots,\widehat L_{\NumInputWires_s})$.
-   For each $w$, put $b=x_w$, $I=I_{s,w,b}$, and sample
-   \[
-    (v_i)_{i\in[n]\setminus I}\sample
-      \SimOpenShare(\tau_{s,w,b},\langle\GarbleAux,\widehat L_w\rangle).
-   \]
-   Set $v_i=u_i$ for $i\in I$ and retain the selected sharing.  For each
-   initially honest member $P=\pk_{s,w,b,i}$, call $\Deliveries_0.\Bind(P,m_i)$ with $m_i$
-   the encoded share $v_i$, before it speaks.
-   The unselected honest members remain unexplained and silent.
- \end{enumerate}
-
-\item[$\Deliveries_0$.]\phantomsection\label{hook:deliveries}
- Replace registered delivery keys and designated label/pad ciphertexts.
- For every pid $P$, retain a receiver key and tape, initially unset for
- simulated keys, and an initially unset designated ciphertext $D_P$.
- \begin{enumerate}
- \item $\Register(\Class,\beta)$ generates the registered pid as follows.
-   For $\Application$, send $\Register()$ to $\FMPC$. On rejection,
-   return the rejection to the adversary and end this registration.
-   On success, receive $(P,\PIDtrp_P)$, retain
-   $(\widetilde c_P,\tau_P,\sigsk_P,\rho^{\mathsf{sig}}_P)=\PIDtrp_P$,
-   and return $P$.
-   For $\Computation$, if $\beta=1$, run $\RNCE.\KeyGen$ and retain
-   the receiver key and its complete generation tape. If $\beta=0$, draw
-   $(\ncek_P,\widetilde c_P,\tau_P)\sample\RNCE.\SimNCE(1^\lambda)$
-   and retain the reserved ciphertext and explanation information.
-   Return the resulting RNCE public key as the computation pid.
- \item $\Packet(P,m)$, with $m\in\bits^{\ell_{\mathsf{del}}}\cup\{\bot\}$:
-   if $D_P$ exists, return it.  If the receiver key is unset, set
-   $D_P=\widetilde c_P$.  Otherwise require a known $m$ and set
-   $D_P\sample\RNCE.\Enc(\ncek_P,m)$.  Return $D_P$.
-   The ciphertext is fixed when included in the memoized sample,
-   independently of when that sample is first observed publicly.
- \item $\Bind(P,m)$, with $m\in\bits^{\ell_{\mathsf{del}}}$:
-   if the receiver key is unset, call
-   $(\rho_R,\rho_S)\sample\RNCE.\ExplainNCE(\tau_P,m)$,
-   rerun $\RNCE.\KeyGen(1^\lambda;\rho_R)$, and retain its secret key
-   and complete receiver tape.  Return the cached key.
-   A dummy binding discards the unused reserved ciphertext; subsequent
-   nonce ciphertexts or a later designated packet use ordinary encryption.
- \end{enumerate}
+  \item[$\Deliveries_0.\Bind(P,m)$.]
+  Return $P$'s receiver key if already fixed. Otherwise set
+  \[
+    (\rho_R,\cdot)\sample\RNCE.\ExplainNCE(\tau_P,m),
+    \qquad (\cdot,\sk^{\mathsf{del}}_P)\gets\RNCE.\KeyGen(1^\lambda;\rho_R).
+  \]
+  Fill the missing key in $P$'s registration message and return it.
 \end{description}
 
-\subsection{Bad events}
-\label{sec:simulator-bad-events}
-
-The simulator halts on the first of the following events. Each definition
-specifies the instruction at which the simulator tests for it.
+\paragraph{Universal sampling.}\phantomsection\label{newhook:sampling}
+The simulator implements the private source itself. In particular,
+if an oracle query already caused a nonce sample to be generated,
+the simulator has its original tape.
 \begin{description}
-  \item[$\BadCommittee$.] At allocation
-    (Figure~\ref{fig:simulated-schedule-events}, first row),
-    $\Sampling_0.\Reserve(s)$ finds more than $t$ initially corrupted
-    members in the nonce committee or in any label committee for round $s$.
-
-  \item[$\BadEarlyQuery$.] In the same call, after recovering $Q_s$,
-    the simulator forms the exact description $d=\SampleCircuit_s$.
-    The event occurs if the private sample source has already stored
-    $T[d]$ before this reservation (Figure~\ref{fig:simulated-source}).
-    The table includes calls by $\SimSetup$, $\SimRO$, and the
-    $\BadSample$ test below.
-
-  \item[$\BadForgery$.] $\Inputs.\Select$ accepts $(q,\sig)$ for provider $(s,a)$
-    while that provider is honest and has not signed $q$. Test on selection in
-    Figure~\ref{fig:simulated-ledger}, $\Post$, and
-    Figure~\ref{fig:protocol-schedule}, $\PublicData$, item~1, $\InputPhase(s)$.
-    Compare $q$ with the provider's messages recorded by $\InputEncryption_0.\Post$
-    (Section~\ref{sec:simulator-hooks}).
-
-  \item[$\BadSample$.] On each public sampling call made by the simulated
-    ledger or an honest step, let $p$ be the returned value for description
-    $d$. Call the private source $\SimSample(d)$ and halt if its answer
-    differs from $p$. This applies to $\Coin.\Prepare$
-    (Figure~\ref{fig:shared-coins}), including its call in $\Reserve(s)$,
-    and to the round sample in Figure~\ref{fig:protocol-schedule},
-    $\PublicData$, item~1, $\CoinPhase(s)$.
-
-  \item[$\BadRelease$.] In $\Reserve(s)$, the private nonce recovery
-    must yield a $\lambda$-bit $Q_s$. At sample preparation
-    (Figure~\ref{fig:simulated-source}, item~3), the designated tuple must
-    admit the encoding of Figure~\ref{fig:distribution-circuit}. Halt on either failure.
-    In each execution of
-    $\PublicData$, item~1 of Figure~\ref{fig:protocol-schedule}, compare
-    each public nonce recovery in $\CoinPhase(s)$ with the reserved $Q_s$.
-    In particular, $Q_s=\bot$ in step~2(a) or~3(a) of Figure~\ref{fig:new-public-data}
-    is an instance of $\BadRelease$.
-    In $\LabelPhase(s)$ compare the recovered encoding and its evaluated
-    output with $X_s$ and $(c_s,z_s,\ypub_s)$ fixed at input closure
-    (Figure~\ref{fig:simulated-schedule-events}). A missing or unequal
-    result in any such comparison is $\BadRelease$, as is a failure to parse
-    $X_s$ when $\Sharing_0.\Open$ prepares its shares at input closure.
+  \item[$\Sampling_0.\Setup()$.]
+     Run $(U,\SimState_U)\sample\SimSetup^{\SimSample}(1^\lambda)$
+     and return $U$.
+  \item[$\Sampling_0.\QueryRO(q)$.]
+     Run $(a,\SimState_U)\sample\SimRO^{\SimSample}(\SimState_U,q)$
+     and return $a$. Use the same state for the environment's queries
+     and the public evaluations of $\Sample$.
+  \item[$\Sampling_0.\Reserve(s)$.]
+     On assignment of the roles of $F_s$, set
+     $d=\CoinCircuit_{\boldsymbol\pk^{\mathsf{coin}}_s}$ and call $\SimSample(d)$.
+     By Definition~\ref{def:new-coin}, $\omega_d=(Q_s,\rho)$ with
+     $|Q_s|=\lambda$. Use the first $\lambda$ bits whether this
+     call produced a new sample or returned a previous one. Record
+     \[
+       \SampleDesc_s=\SampleCircuit_s[\sid,Q_s,F_s,\boldsymbol\pid_s,\boldsymbol\pk_s],
+       \qquad R[\SampleDesc_s]\gets s.
+     \]
+     For every initially honest nonce member $P$ call
+     $\Deliveries_0.\Bind(P,0^{\ell_{\mathsf{del}}})$.
+     Here zero explains the unused registration ciphertext.
+     The actual nonce packets come from $\Coin.\Prepare$.
 \end{description}
 
-We compare executions up to the first bad event and bound its probability
-in the hybrids. Table~\ref{tab:bad-events} gives the experiment in which
-each bound is proved. To carry a bound across a switch, the reduction
-can return the bit indicating that this event occurred first. This uses
-only observations available in its two challenge games;
-Section~\ref{sec:hybrid-experiments} identifies them.
+\paragraph{Provider inputs.}\phantomsection\label{newhook:input-encryption}
+The provider owns the signing key. The input decryption key belongs
+to the circuit. One explanation of the full NCE ciphertext gives the
+simulator both the coins of an honest posting and the decryption key
+needed to extract a corrupt input.
+\begin{description}
+  \item[$\InputEncryption_0.\Prepare(s,a)$.]
+    At length $\ell_{s,a}$, draw
+    $(\inputpk_{s,a},\widetilde c_{s,a},\tau_{s,a})\sample\SNCE.\SimNCE(1^\lambda)$.
+    If the provider is already corrupt, run $\InputEncryption_0.\Corrupt(s,a)$.
+    Return $\inputpk_{s,a}$.
+  \item[$\InputEncryption_0.\Post(s,a,\xpub_{s,a})$.]
+    For $P=\pid^{\mathsf{in}}_{s,a}$ use $\widetilde c_{s,a}$ as the
+    ciphertext in Definition~\ref{def:new-inputs}. Set
+    \[
+       q=\InputRecord(\ctx_{s,a},\xpub_{s,a},\widetilde c_{s,a}),\qquad
+       \sig\sample\Sign(\sigsk_P,q).
+    \]
+    Record the provider's signing coins and the signed $q$ and
+    return $(q,\sig)$.
+  \item[$\InputEncryption_0.\Corrupt(s,a)$.]
+    Run once as soon as both key preparation and corruption
+    have occurred, in either order.
+    If it posted while honest, take $m=\xsec_{s,a}$ from its
+    $\Input$ request disclosed by $\FMPC$. Otherwise set $m=0^{\ell_{s,a}}$.
+    Compute
+    \[
+       (\rho_R,\rho_S)\sample\SNCE.\ExplainNCE(\tau_{s,a},m),
+       \qquad
+       (\cdot,\inputsk_{s,a})\gets\SNCE.\KeyGen(1^\lambda;\rho_R).
+    \]
+    Use $\rho_S$ for the provider's encryption coins only if it posted
+    while honest. Keep $\inputsk_{s,a}$ private.
+  \item[$\InputEncryption_0.\Extract(s,a,b\|c)$.]
+    Apply the provider-input rule of Definition~\ref{def:new-plaintext}
+    to $b\|c$, using $\inputsk_{s,a}$ and the very same $\delta_{s,a}$
+    drawn in Figure~\ref{fig:sim-source-new}. Return the resulting
+    $u_a$, in particular $0^{\ell_{s,a}}$ on $b=0$ or failed decryption.
+\end{description}
 
-\subsection{Histories on corruption}
-\label{sec:retained-histories}
+\paragraph{The encrypted state.}\phantomsection\label{newhook:state-ciphertext}
+$\StateCiphertext_0.\Prepare(s)$ takes no action. At step~4(a) set
+\[
+  \StateCiphertext_0(s)\colon\qquad
+  c_s\sample\PKE.\Enc(\statepk_{s+1},0^{\nu_s})
+\]
+and return $c_s$. The successor sample already supplies $\statepk_{s+1}$.
 
-To complete a registered pid's history, rerun the protocol's $\Gen$ from
-Figure~\ref{fig:protocol-steps} with its retained or explained $\RNCE$
-receiver tape and, for an application pid, the signing-key tape from
-ideal registration. Fill missing application inputs from the record that
-$\FMPC$ supplies on corruption (Figure~\ref{fig:mpc-execution}).
-For an honest input posting, use the explained $\SNCE$ sender coins and
-the retained signing coins in the corresponding parts of the step tape.
+\paragraph{Private results.}\phantomsection\label{newhook:output-pads}
+For $P=\pid^{\mathsf{out}}_{s,j}$ write $M_{s,j}=(\MaskedOutputs_s)_j$.
+The equation $M_{s,j}=\ysec_{s,j}\oplus r_{s,j}$ lets the simulator
+choose either the pad or the masked result first.
+\begin{description}
+  \item[$\OutputPads_0.\Prepare(s)$.]
+    For each already corrupt recipient draw a uniform
+    $r_{s,j}\in\bits^{d_{s,j}}$. Leave the other pads unset.
+    Return the vector of pads with $\_$ in the unset positions.
+  \item[$\OutputPads_0.\Close(s,Y_s)$.]
+    For each set pad take $(s,j,\ysec_{s,j})$ from $Y_s$ and set
+    $M_{s,j}=\ysec_{s,j}\oplus r_{s,j}$.
+    Otherwise draw $M_{s,j}\sample\bits^{d_{s,j}}$.
+    Return $\MaskedOutputs_s=(M_{s,j})_{j\in[\NumOutputRoles_s]}$.
+  \item[$\OutputPads_0.\Corrupt(s,j)$.]
+    If the packet has yet to be prepared, call
+    $\Deliveries_0.\Bind(P,0^{\ell_{\mathsf{del}}})$ and return.
+    If evaluation has taken place, use the result supplied on
+    corruption to set $r_{s,j}=M_{s,j}\oplus\ysec_{s,j}$.
+    Otherwise draw $r_{s,j}\sample\bits^{d_{s,j}}$.
+    Call $\Deliveries_0.\Bind(P,\PadToDelivery_{d_{s,j}}(r_{s,j}))$.
+\end{description}
+In particular, a corruption between $\Eval()$ and $\Publish()$ already
+supplies the private result (Figure~\ref{fig:explicit-mpc}, \emph{On corruption}).
 
-Replay each activation with the protocol's party algorithm on its
-original ledger and input snapshots, using the recorded oracle answers.
-Reuse fixed tape bits and draw any still-missing bits when first read.
-Return the history and other fields specified in
-Figure~\ref{fig:simulated-ledger-execution}, \emph{On corruption}.
-A determined ideal output enters the disclosed history only if a replayed
-step computed it.
+\paragraph{Garbling.}\phantomsection\label{newhook:garbling}
+Given the wiring of Definition~\ref{def:new-plaintext},
+$\Garbling_0.\Prepare(s)$ draws
+\[
+  (\GC_s,\tau_s)\sample\SimGarble(1^\lambda,\Topo(C_s))
+\]
+and returns $\GC_s$. At step~4(a), $\Garbling_0.\Encode(s,v_s)$ for
+$v_s=(c_s,\MaskedOutputs_s,\ypub_s)$ returns
+$X_s\sample\SimEncode(\tau_s,v_s)$. Keep $(X_s,v_s)$ for comparison
+with the public recovery and evaluation.
+
+\paragraph{Label committees.}\phantomsection\label{newhook:sharing}
+For committee $(w,b)$ in I/O round $s$, let $I$ be the indices with
+$\beta=1$ at registration. These members already know their keys and
+can decrypt their packets as soon as the sample appears.
+\begin{description}
+  \item[$\Sharing_0.\Prepare(s)$.]
+    For each $(w,b)$ independently, draw
+    $(u_I,\tau_{s,w,b})\sample\SimShare(I)$.
+    For $P=\pk_{s,w,b,i}$ use $m_i=\eta(u_i)$ if $i\in I$
+    and $m_i=\bot$ otherwise. Set
+    \[
+        (\LabelPackets_s)_{w,b,i}\gets\Deliveries_0.\Packet(P,m_i).
+    \]
+    Return $\LabelPackets_s$.
+  \item[$\Sharing_0.\Open(s,x,X_s)$.]
+    Parse $X_s=(\GarbleAux,\widehat L_1,\ldots,\widehat L_{\NumInputWires_s})$.
+    For each wire $w$, use $b=x_w$ and complete its selected sharing by
+    \[
+       u_{[n]\setminus I}\sample
+       \SimOpenShare(\tau_{s,w,b},\langle\GarbleAux,\widehat L_w\rangle).
+    \]
+    For $i\notin I$ call $\Deliveries_0.\Bind(\pk_{s,w,b,i},\eta(u_i))$.
+\end{description}
+This fixes every honest key about to be posted. The other committee's
+honest members stay silent, so their keys need never be explained.
+
+\subsubsection{Corruption and replay.}
+\label{sec:sim-corruption-new}
+
+Apply the shell rule of Section~\ref{sec:yaso-protocol-clock} to the
+simulated party. An initially corrupt computation party receives its
+key at registration. A computation party corrupted later has already
+posted its key. In either case the simulator knows the key.
+
+When $\mathcal Z$ requests the corruption of a registered application
+pid, $\mathcal S$ corrupts that pid in the ideal execution.
+Obtain its $\CallerMessages$
+and any completed private result from $\FMPC$. For a recipient run
+$\OutputPads_0.\Corrupt(s,j)$. For every other application pid $P$
+run $\Deliveries_0.\Bind(P,0^{\ell_{\mathsf{del}}})$.
+For a provider whose input key has been prepared, also run
+$\InputEncryption_0.\Corrupt(s,a)$. If a pid was corrupted before
+assignment, its receiver key is thus already fixed when it gets a role.
+
+Return the party's used random bits and its incoming messages in
+arrival order, with their sources and receiving tapes. To do so,
+place each ordinary request at the corresponding notice from $\FMPC$.
+In particular, $\CallerActivation$ alone leaves open whether the
+request was a read or a status query. The disclosed list resolves
+this before replay. Interleave the requests with the registration,
+party ticks and ledger replies. Replay each read against the prefix
+then visible and use the saved public sampling transcripts. For an
+honest provider's posting use the explained encryption coins and the
+recorded signing coins. Use independent random bits for each local
+decryption, drawing any still unused part of the party tape on replay.
+For example, corruption between $\Eval()$ and delivery gives the
+simulator the recipient's result to explain its decryption key. The
+party's tape includes the coins for the private decryption only if
+the party already ran step~5(b). The registration message contains
+the secret key. The ledger's key-generation coins never enter the
+party's history.
+
+\subsubsection{Bad events.}
+\label{sec:sim-bad-new}
+
+The simulator halts at the first of the following events. Tests are made
+at the indicated instructions, including during replay.
+\begin{description}
+  \item[$\BadCommittee$.] At the start of $\Reserve(s)$, more than $t$
+    members of any committee assigned to $F_s$ have $\beta=1$.
+  \item[$\BadEarlyQuery$.] Before writing $R[\SampleDesc_s]$, the source
+    already has an entry $T[\SampleDesc_s]$. The test concerns the
+    garbled round. An earlier lookup of the nonce sample is harmless.
+  \item[$\BadRecord$.] At step~4(a), a still-honest provider has
+    no accepted record, or the first accepted record for that provider
+    contains a message different from the $q$ it signed in step~3(b).
+  \item[$\BadSample$.] A public $\Sample$ call made by the simulator,
+    including one inside $\Coin.\Prepare$, returns $p$ for description
+    $d$ with $p\ne\SimSample(d)$. Make this private lookup immediately
+    after the public call.
+  \item[$\BadRelease$.] A reserved sample fails to encode the tuple of
+    Definition~\ref{def:new-round-sample}, or $X_s$ fails to parse at
+    $\Sharing_0.\Open$. A recovered nonce differs from the reserved $Q_s$,
+    or step~5(a) recovers an encoding or evaluates to a result differing
+    from $(X_s,v_s)$ fixed at step~4(a). These comparisons include
+    missing or malformed results.
+\end{description}
+Lemma~\ref{lem:new-tests} bounds each first-event probability in an experiment where
+the relevant keys are genuine. A reduction that can detect the event
+can also return its indicator instead of the environment's bit. This
+will let us carry the bounds back to the simulator.
